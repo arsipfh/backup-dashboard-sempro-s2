@@ -4,862 +4,991 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portal Mahasiswa — Status Seminar Proposal Tesis</title>
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<!--
+  Versi terisolasi dari tema WordPress.
+  1. Tanpa Bootstrap CSS/JS. Tema memuat Bootstrap 4.3.1 dan menimpa Bootstrap 5,
+     sehingga modal Revisi gagal dibuka. Semua modal kini memakai overlay sendiri.
+  2. Semua class dan id diawali "fhsp-"; semua CSS diawali #fhsp-app / #fhsp-modals
+     agar tidak ditimpa CSS tema (contoh: tombol Revisi yang tampil hitam).
+  3. Struktur HTML sudah divalidasi (</div> berlebih dihapus).
+  4. Semua aksi tombol lewat satu dispatcher dengan try/catch; error tampil ke pengguna.
+  5. Kode dan CSS yang tidak terpakai dihapus; JS dibungkus IIFE (tidak membuat variabel global).
+-->
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <style>
-:root{--navy:#0b2e6b;--gold:#c9a227;--green:#1a7a4a;--red:#c0392b;--gray:#f4f6f9;--border:#d0d8e8;}
-body{background:#eef1f7;font-family:'Segoe UI',system-ui,sans-serif;margin:0;}
-.header{background:linear-gradient(135deg,#0b2e6b,#1a4a9e);color:#fff;padding:1.6rem 1rem;text-align:center;}
-.header img{width:60px;border-radius:50%;border:3px solid var(--gold);margin-bottom:.5rem;}
-.header h5{margin:0;font-weight:700;}
-.card-box{background:#fff;border-radius:14px;box-shadow:0 8px 24px rgba(11,46,107,.09);padding:1.4rem;margin-bottom:1.2rem;}
-.status-badge{display:inline-block;padding:.35rem .85rem;border-radius:20px;font-size:.8rem;font-weight:700;}
-.sb-lengkap{background:#cffafe;color:#0e7490;}
-.sb-menunggu{background:#e2e8f5;color:#374259;}
-.sb-jadwal{background:#d1e7dd;color:#0a3622;}
-.sb-tidak{background:#fee2e2;color:#991b1b;}
-.sb-selesai{background:#d4edda;color:#155724;}
-.file-row{display:flex;align-items:center;justify-content:space-between;padding:.6rem .8rem;border:1px solid var(--border);border-radius:8px;margin-bottom:.5rem;font-size:.85rem;}
-.file-row .ok{color:var(--green);} .file-row .no{color:#aaa;font-style:italic;}
-.catatan-box{background:#fef2f2;border:1.5px solid #fca5a5;border-left:5px solid #dc2626;border-radius:10px;padding:1rem 1.2rem;}
-.btn-navy{background:var(--navy);color:#fff;border:none;border-radius:8px;padding:.5rem 1rem;font-weight:600;}
-.btn-revisi{background:linear-gradient(135deg,#dc2626,#b91c1c);color:#fff;border:none;border-radius:8px;padding:.55rem 1.1rem;font-weight:700;}
-
-
-/* =========================
-   LOGIN INPUT PREMIUM
-   ========================= */
-
-.login-input-group {
-  position: relative;
-  width: 100%;
+/* ═══ ROOT & RESET (semua selector diawali ID agar menang atas CSS tema) ═══ */
+:is(#fhsp-app,#fhsp-modals){
+  --fhsp-navy:#0b2e6b; --fhsp-navy2:#1a4a9e; --fhsp-gold:#c9a227; --fhsp-green:#1a7a4a;
+  --fhsp-gray:#f4f6f9; --fhsp-border:#d0d8e8;
+  font-family:'Segoe UI',system-ui,-apple-system,sans-serif; font-size:16px; line-height:1.5;
+  color:#212529; text-align:left;
 }
+:is(#fhsp-app,#fhsp-modals) *,
+:is(#fhsp-app,#fhsp-modals) *::before,
+:is(#fhsp-app,#fhsp-modals) *::after{ box-sizing:border-box; }
+:is(#fhsp-app,#fhsp-modals) [hidden]{ display:none !important; }
+:is(#fhsp-app,#fhsp-modals) button{ font-family:inherit; text-transform:none; letter-spacing:normal; text-shadow:none; margin:0; }
+:is(#fhsp-app,#fhsp-modals) button:disabled{ cursor:not-allowed; opacity:.65; transform:none; animation:none; }
+#fhsp-app{ background:#eef1f7; }
 
-/* Icon kiri */
-.login-input-group .input-icon {
-  position: absolute;
-  left: 17px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #7b879d;
-  font-size: 1.05rem;
-  line-height: 1;
-  z-index: 10;
-  pointer-events: none;
+/* SweetAlert harus tampil di atas overlay modal */
+.swal2-container.fhsp-swal{ z-index:100000 !important; }
+
+/* ═══ LOGIN ═══ */
+#fhsp-app .fhsp-login{ min-height:100vh; display:flex; align-items:center; justify-content:center; padding:1rem; background:linear-gradient(135deg,#0b2e6b,#1a4a9e); }
+#fhsp-app .fhsp-login-card{ width:100%; max-width:380px; background:#fff; border-radius:16px; box-shadow:0 1rem 3rem rgba(0,0,0,.175); padding:1.5rem; }
+#fhsp-app .fhsp-login-head{ text-align:center; margin-bottom:1rem; }
+#fhsp-app .fhsp-logo{ width:60px; height:auto; border-radius:50%; border:3px solid var(--fhsp-gold); display:inline-block; }
+#fhsp-app .fhsp-login-title{ margin:.5rem 0 .25rem; font-size:1.2rem; font-weight:700; color:var(--fhsp-navy); }
+#fhsp-app .fhsp-login-sub{ margin:0; font-size:.85rem; font-style:italic; color:#6c757d; }
+#fhsp-app .fhsp-alert-error{ background:#f8d7da; color:#842029; border:1px solid #f5c2c7; border-radius:8px; padding:.5rem .75rem; font-size:.85rem; margin-bottom:1rem; }
+#fhsp-app .fhsp-field{ margin-bottom:1rem; }
+#fhsp-app .fhsp-label{ display:block; font-size:.875rem; font-weight:600; color:#344054; margin-bottom:.45rem; }
+#fhsp-app .fhsp-input-group{ position:relative; width:100%; }
+#fhsp-app .fhsp-input-icon{ position:absolute; left:17px; top:50%; transform:translateY(-50%); color:#7b879d; font-size:1.05rem; line-height:1; z-index:2; pointer-events:none; }
+#fhsp-app .fhsp-input{ display:block; width:100%; height:46px; margin:0; padding:0 45px 0 58px; border:1px solid var(--fhsp-border); border-radius:10px; background:#fff; color:#344054; font-size:.9rem; box-shadow:none; transition:border-color .2s, box-shadow .2s; }
+#fhsp-app .fhsp-input::placeholder{ color:#a0a8b8; opacity:1; }
+#fhsp-app .fhsp-input:focus{ border-color:var(--fhsp-navy); box-shadow:0 0 0 3px rgba(11,46,107,.10); outline:none; }
+#fhsp-app .fhsp-password-toggle{ position:absolute; right:13px; top:50%; transform:translateY(-50%); width:24px; height:24px; display:flex; align-items:center; justify-content:center; padding:0; border:none; background:transparent; color:#7b879d; cursor:pointer; z-index:2; }
+#fhsp-app .fhsp-password-toggle:hover,
+#fhsp-app .fhsp-password-toggle:focus{ background:transparent; color:var(--fhsp-navy); }
+#fhsp-app .fhsp-btn-login{ width:100%; height:46px; display:inline-flex; align-items:center; justify-content:center; gap:.4rem; padding:0 1rem; border:none; border-radius:10px; background:var(--fhsp-navy); color:#fff; font-size:1rem; font-weight:600; cursor:pointer; }
+#fhsp-app .fhsp-btn-login:hover,
+#fhsp-app .fhsp-btn-login:focus{ background:#09265a; color:#fff; }
+
+/* ═══ HEADER & LAYOUT ═══ */
+#fhsp-app .fhsp-header{ background:linear-gradient(135deg,#0b2e6b,#1a4a9e); color:#fff; padding:1.6rem 1rem; text-align:center; }
+#fhsp-app .fhsp-header-title{ margin:.5rem 0 0; font-size:1.25rem; font-weight:700; color:#fff; }
+#fhsp-app .fhsp-container{ max-width:1300px; margin:0 auto; padding:1.5rem 12px; }
+#fhsp-app .fhsp-toolbar{ display:flex; justify-content:flex-end; margin-bottom:.5rem; }
+#fhsp-app .fhsp-btn-keluar{ display:inline-flex; align-items:center; gap:.35rem; padding:.25rem .65rem; border:1px solid #6c757d; border-radius:6px; background:#fff; color:#6c757d; font-size:.85rem; cursor:pointer; }
+#fhsp-app .fhsp-btn-keluar:hover,
+#fhsp-app .fhsp-btn-keluar:focus{ background:#6c757d; color:#fff; }
+#fhsp-app .fhsp-loading{ text-align:center; padding:3rem 0; }
+
+:is(#fhsp-app,#fhsp-modals) .fhsp-spinner{ display:inline-block; width:2rem; height:2rem; border:.25em solid #0d6efd; border-right-color:transparent; border-radius:50%; animation:fhsp-spin .75s linear infinite; vertical-align:middle; }
+:is(#fhsp-app,#fhsp-modals) .fhsp-spinner-sm{ width:1rem; height:1rem; border-width:.2em; border-color:currentColor; border-right-color:transparent; }
+@keyframes fhsp-spin{ to{ transform:rotate(360deg); } }
+
+/* ═══ KARTU & TABEL ═══ */
+#fhsp-app .fhsp-main-card{ background:#fff; border-radius:14px; box-shadow:0 8px 32px rgba(11,46,107,.09); overflow:hidden; }
+#fhsp-app .fhsp-card-title-bar{ background:var(--fhsp-gray); border-bottom:1px solid var(--fhsp-border); padding:1rem 1.4rem; }
+#fhsp-app .fhsp-ctb-left{ display:flex; align-items:center; gap:.5rem; font-size:1rem; font-weight:700; color:var(--fhsp-navy); }
+#fhsp-app .fhsp-ctb-left i{ color:var(--fhsp-gold); }
+#fhsp-app .fhsp-card-body{ padding:1.25rem 1.4rem; overflow-x:auto; }
+#fhsp-app .fhsp-table{ width:100%; min-width:950px; margin:0; border-collapse:collapse; background:#fff; font-size:.88rem; }
+#fhsp-app .fhsp-table th{ padding:.9rem .75rem; border:1px solid #1a3d7a; background:var(--fhsp-navy); color:#fff; font-weight:600; text-align:left; white-space:nowrap; }
+#fhsp-app .fhsp-table td{ padding:.75rem; border:1px solid #dee2e6; background:#fff; color:#212529; vertical-align:middle; }
+#fhsp-app .fhsp-table .fhsp-center{ text-align:center; }
+#fhsp-app .fhsp-mhs-nim{ font-weight:700; color:var(--fhsp-navy); }
+#fhsp-app .fhsp-mhs-nama{ font-size:.82rem; color:#556; }
+
+/* ═══ BADGE STATUS ═══ */
+#fhsp-app .fhsp-status-badge{ display:inline-block; padding:.32rem .75rem; border-radius:20px; font-size:.75rem; font-weight:700; white-space:nowrap; text-align:center; }
+#fhsp-app .fhsp-sb-lengkap { background:#cffafe; color:#0e7490; border:1px solid #a5f3fc; }
+#fhsp-app .fhsp-sb-menunggu{ background:#e2e8f5; color:#374259; border:1px solid #e2e8f5; }
+#fhsp-app .fhsp-sb-jadwal  { background:#d1e7dd; color:#0a3622; border:1px solid #a3cfbb; }
+#fhsp-app .fhsp-sb-tidak   { background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; }
+#fhsp-app .fhsp-sb-selesai { background:#d4edda; color:#155724; border:1px solid #c3e6cb; }
+
+/* ═══ TOMBOL TABEL ═══ */
+#fhsp-app .fhsp-btn-lihat{ display:inline-flex; align-items:center; gap:.35rem; padding:.42rem .9rem; border:none; border-radius:7px; background:linear-gradient(135deg,var(--fhsp-navy),var(--fhsp-navy2)); color:#fff; font-size:.82rem; font-weight:600; line-height:1.2; cursor:pointer; text-decoration:none; box-shadow:0 2px 8px rgba(11,46,107,.25); transition:transform .25s, box-shadow .25s; }
+#fhsp-app .fhsp-btn-lihat:hover,
+#fhsp-app .fhsp-btn-lihat:focus{ background:linear-gradient(135deg,var(--fhsp-navy),var(--fhsp-navy2)); color:#fff; transform:translateY(-2px); box-shadow:0 4px 12px rgba(11,46,107,.35); }
+#fhsp-app .fhsp-btn-bap{ display:inline-flex; align-items:center; gap:.35rem; padding:.42rem .9rem; border:none; border-radius:7px; background:linear-gradient(135deg,#1a7a4a,#28a069); color:#fff; font-size:.82rem; font-weight:600; line-height:1.2; text-decoration:none; box-shadow:0 2px 8px rgba(26,122,74,.3); }
+#fhsp-app .fhsp-btn-bap:hover,
+#fhsp-app .fhsp-btn-bap:focus{ color:#fff; text-decoration:none; }
+#fhsp-app .fhsp-btn-revisi{ display:inline-flex; align-items:center; gap:.35rem; padding:.42rem .9rem; border:none; border-radius:20px; background:linear-gradient(135deg,#dc2626,#b91c1c); color:#fff; font-size:.82rem; font-weight:700; line-height:1.2; cursor:pointer; box-shadow:0 2px 8px rgba(220,38,38,.35); animation:fhsp-pulse 1.5s infinite; }
+#fhsp-app .fhsp-btn-revisi:hover,
+#fhsp-app .fhsp-btn-revisi:focus{ background:linear-gradient(135deg,#dc2626,#b91c1c); color:#fff; }
+@keyframes fhsp-pulse{ 0%,100%{ box-shadow:0 2px 8px rgba(220,38,38,.35); } 50%{ box-shadow:0 4px 16px rgba(220,38,38,.6); transform:translateY(-1px); } }
+#fhsp-app .fhsp-none{ color:#aaa; font-style:italic; font-size:.82rem; }
+
+/* ═══ MODAL (overlay sendiri, tanpa Bootstrap JS) ═══ */
+#fhsp-modals .fhsp-overlay{ display:none; position:fixed; inset:0; z-index:99990; padding:1rem; background:rgba(0,0,0,.5); align-items:center; justify-content:center; overflow-y:auto; }
+#fhsp-modals .fhsp-overlay.fhsp-active{ display:flex; }
+#fhsp-modals .fhsp-modal-box{ width:560px; max-width:95vw; max-height:92vh; margin:auto; overflow:auto; background:#fff; border-radius:14px; box-shadow:0 12px 48px rgba(0,0,0,.28); animation:fhsp-slide .3s; }
+#fhsp-modals .fhsp-modal-lg{ width:800px; }
+@keyframes fhsp-slide{ from{ transform:translateY(40px); opacity:0; } to{ transform:none; opacity:1; } }
+#fhsp-modals .fhsp-modal-hdr{ display:flex; align-items:center; justify-content:space-between; padding:1.1rem 1.4rem; border-radius:14px 14px 0 0; color:#fff; background:linear-gradient(135deg,var(--fhsp-navy),var(--fhsp-navy2)); }
+#fhsp-modals .fhsp-modal-hdr.fhsp-red{ background:linear-gradient(135deg,#dc2626,#b91c1c); }
+#fhsp-modals .fhsp-modal-title{ display:flex; align-items:center; gap:.5rem; margin:0; font-size:1rem; font-weight:700; color:#fff; }
+#fhsp-modals .fhsp-modal-close{ width:30px; height:30px; padding:0; border:none; border-radius:4px; background:transparent; color:#fff; font-size:1.4rem; line-height:1; cursor:pointer; }
+#fhsp-modals .fhsp-modal-close:hover,
+#fhsp-modals .fhsp-modal-close:focus{ background:rgba(255,255,255,.2); color:#fff; }
+#fhsp-modals .fhsp-modal-bdy{ padding:1.4rem; }
+#fhsp-modals .fhsp-modal-bdy-scroll{ max-height:70vh; overflow-y:auto; }
+#fhsp-modals .fhsp-modal-ftr{ display:flex; align-items:center; justify-content:flex-end; gap:.5rem; padding:.9rem 1.4rem; border-top:1px solid #e9ecef; }
+#fhsp-modals .fhsp-btn-sm-navy{ display:inline-flex; align-items:center; gap:.3rem; height:36px; padding:0 .9rem; border:none; border-radius:6px; background:var(--fhsp-navy); color:#fff; font-size:.82rem; font-weight:600; cursor:pointer; text-decoration:none; }
+#fhsp-modals .fhsp-btn-sm-navy:hover,
+#fhsp-modals .fhsp-btn-sm-navy:focus{ background:#09265a; color:#fff; text-decoration:none; }
+
+/* Dosen */
+#fhsp-modals .fhsp-dosen-block{ margin-bottom:.85rem; padding:1rem 1.15rem; border-radius:10px; }
+#fhsp-modals .fhsp-dosen-block.fhsp-pb1{ background:linear-gradient(135deg,#eef4ff,#dce9ff); border:1.5px solid #c0d4f5; }
+#fhsp-modals .fhsp-dosen-block.fhsp-pb2{ background:linear-gradient(135deg,#f3f0ff,#e5dcff); border:1.5px solid #d0bfff; }
+#fhsp-modals .fhsp-db-label{ margin-bottom:.4rem; font-size:.74rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
+#fhsp-modals .fhsp-pb1 .fhsp-db-label{ color:#2451a8; }
+#fhsp-modals .fhsp-pb2 .fhsp-db-label{ color:#5a2fa8; }
+#fhsp-modals .fhsp-db-name{ font-size:.92rem; font-weight:700; }
+#fhsp-modals .fhsp-pb1 .fhsp-db-name{ color:var(--fhsp-navy); }
+#fhsp-modals .fhsp-pb2 .fhsp-db-name{ color:#3a1a80; }
+
+/* Judul */
+#fhsp-modals .fhsp-judul-box{ padding:1rem 1.2rem; border:1.5px solid #86efac; border-radius:10px; background:#f0fdf4; }
+#fhsp-modals .fhsp-judul-label{ margin-bottom:.5rem; font-size:.72rem; font-weight:700; text-transform:uppercase; color:#166534; }
+#fhsp-modals .fhsp-judul-text{ font-size:.9rem; font-weight:600; line-height:1.65; color:#1a2a4a; }
+
+/* Jadwal */
+#fhsp-modals .fhsp-jadwal-card{ border-radius:12px; overflow:hidden; }
+#fhsp-modals .fhsp-jdc-header{ display:flex; align-items:center; gap:.75rem; padding:1rem 1.15rem; }
+#fhsp-modals .fhsp-jadwal-card.fhsp-offline .fhsp-jdc-header{ background:linear-gradient(135deg,#fffbeb,#fef3c7); border:1.5px solid #fcd34d; }
+#fhsp-modals .fhsp-jadwal-card.fhsp-online  .fhsp-jdc-header{ background:linear-gradient(135deg,#ecfeff,#cffafe); border:1.5px solid #67e8f9; }
+#fhsp-modals .fhsp-jdc-icon{ font-size:2.2rem; }
+#fhsp-modals .fhsp-jdc-mode{ font-size:1rem; font-weight:700; color:#374259; }
+#fhsp-modals .fhsp-jdc-sub{ font-size:.8rem; color:#7a8aaa; }
+#fhsp-modals .fhsp-jd-item{ display:flex; align-items:flex-start; gap:.65rem; padding:.65rem 1.15rem; border-bottom:1px solid #f3f4f6; font-size:.87rem; }
+#fhsp-modals .fhsp-jd-item:last-child{ border-bottom:none; }
+#fhsp-modals .fhsp-jd-item > i{ flex-shrink:0; margin-top:1px; font-size:1rem; color:var(--fhsp-navy); }
+#fhsp-modals .fhsp-jdi-label{ margin-bottom:.15rem; font-size:.76rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:#555; }
+#fhsp-modals .fhsp-jdi-value{ font-weight:600; color:#1a1a2e; word-break:break-word; }
+#fhsp-modals .fhsp-jdi-value a{ color:#0d6efd; }
+
+/* Berkas */
+#fhsp-modals .fhsp-bk-item{ display:flex; align-items:center; gap:.75rem; margin-bottom:.5rem; padding:.6rem .85rem; border:1px solid var(--fhsp-border); border-radius:8px; background:#fff; }
+#fhsp-modals .fhsp-bk-item:last-child{ margin-bottom:0; }
+#fhsp-modals .fhsp-bk-ic{ width:34px; height:34px; flex-shrink:0; display:flex; align-items:center; justify-content:center; border-radius:8px; font-size:1rem; }
+#fhsp-modals .fhsp-bk-ic.fhsp-ok{ background:#d1e7dd; color:#0f5132; }
+#fhsp-modals .fhsp-bk-ic.fhsp-no{ background:#f8d7da; color:#842029; }
+#fhsp-modals .fhsp-bk-name{ flex:1; min-width:0; font-size:.86rem; font-weight:600; color:#374259; }
+#fhsp-modals .fhsp-bk-belum{ font-size:.78rem; font-weight:600; color:#dc2626; }
+
+/* Revisi */
+#fhsp-modals .fhsp-rv-checklist{ display:grid; grid-template-columns:1fr 1fr; gap:.5rem; margin-bottom:1rem; }
+#fhsp-modals .fhsp-rv-check{ display:flex; align-items:center; gap:.5rem; margin:0; padding:.4rem .6rem; border:1px solid var(--fhsp-border); border-radius:8px; font-size:.82rem; font-weight:400; cursor:pointer; }
+#fhsp-modals .fhsp-rv-check-judul{ grid-column:1 / -1; padding:.5rem .6rem; border:1.5px solid #fcd34d; background:#fffbeb; font-size:.84rem; font-weight:700; }
+#fhsp-modals .fhsp-rv-check input{ margin:0; width:auto; height:auto; }
+#fhsp-modals .fhsp-rv-slot{ margin-bottom:.5rem; padding:.7rem; border:1px solid var(--fhsp-border); border-radius:8px; }
+#fhsp-modals .fhsp-rv-slot-judul{ margin-bottom:.6rem; padding:.8rem; border:1.5px solid #fcd34d; background:#fffbeb; }
+#fhsp-modals .fhsp-rv-slot-title{ margin-bottom:.5rem; font-size:.875rem; font-weight:700; }
+#fhsp-modals .fhsp-rv-muted{ font-weight:400; color:#6c757d; }
+#fhsp-modals .fhsp-rv-label{ display:block; margin-bottom:.25rem; font-size:.85rem; font-weight:600; }
+#fhsp-modals .fhsp-rv-req{ color:#dc3545; }
+#fhsp-modals .fhsp-rv-textarea{ display:block; width:100%; margin:0 0 .5rem; padding:.35rem .5rem; border:1px solid #ced4da; border-radius:6px; background:#fff; color:#212529; font-family:inherit; font-size:.875rem; line-height:1.5; resize:vertical; }
+#fhsp-modals .fhsp-rv-textarea:last-child{ margin-bottom:0; }
+#fhsp-modals .fhsp-rv-textarea:focus{ border-color:var(--fhsp-navy); box-shadow:0 0 0 3px rgba(11,46,107,.10); outline:none; }
+#fhsp-modals .fhsp-rv-hint{ margin-top:.4rem; font-size:.8rem; font-weight:600; color:#b45309; }
+#fhsp-modals .fhsp-rv-file{ display:block; max-width:100%; font-size:.85rem; }
+#fhsp-modals .fhsp-rv-st{ display:flex; align-items:center; gap:.4rem; margin-top:.5rem; padding:.35rem .6rem; border-radius:6px; font-size:.8rem; font-weight:600; }
+#fhsp-modals .fhsp-rv-wait  { background:#f1f3f6; color:#6c757d; }
+#fhsp-modals .fhsp-rv-upload{ background:#e7f0ff; color:#0b2e6b; }
+#fhsp-modals .fhsp-rv-ok    { background:#d1e7dd; color:#0f5132; }
+#fhsp-modals .fhsp-rv-err   { background:#f8d7da; color:#842029; }
+#fhsp-modals .fhsp-rv-progress{ margin-right:auto; font-size:.85rem; color:#6c757d; }
+#fhsp-modals .fhsp-btn-batal{ height:36px; padding:0 .9rem; border:none; border-radius:6px; background:#6c757d; color:#fff; font-size:.85rem; cursor:pointer; }
+#fhsp-modals .fhsp-btn-batal:hover,
+#fhsp-modals .fhsp-btn-batal:focus{ background:#5c636a; color:#fff; }
+#fhsp-modals .fhsp-btn-kirim{ display:inline-flex; align-items:center; gap:.35rem; height:36px; padding:0 .9rem; border:none; border-radius:6px; background:#dc3545; color:#fff; font-size:.85rem; font-weight:600; cursor:pointer; }
+#fhsp-modals .fhsp-btn-kirim:hover,
+#fhsp-modals .fhsp-btn-kirim:focus{ background:#bb2d3b; color:#fff; }
+
+@media (max-width:576px){
+  #fhsp-modals .fhsp-rv-checklist{ grid-template-columns:1fr; }
+  #fhsp-modals .fhsp-modal-ftr{ flex-wrap:wrap; }
 }
-
-/* Input */
-.login-input-group .login-input {
-  width: 100%;
-  height: 46px;
-
-  /* INI yang membuat teks benar-benar menjauh dari icon */
-  padding: 0 45px 0 58px !important;
-
-  border: 1px solid #d0d8e8;
-  border-radius: 10px;
-
-  font-size: .9rem;
-  line-height: 46px;
-
-  color: #344054;
-  background: #fff;
-
-  transition: all .2s ease;
-}
-
-/* Placeholder */
-.login-input-group .login-input::placeholder {
-  color: #a0a8b8;
-  opacity: 1;
-}
-
-/* Saat diklik */
-.login-input-group .login-input:focus {
-  border-color: var(--navy);
-  box-shadow: 0 0 0 3px rgba(11,46,107,.10);
-  outline: none;
-}
-
-/* Icon password kanan */
-.login-input-group .password-toggle {
-  position: absolute;
-  right: 15px;
-  top: 50%;
-  transform: translateY(-50%);
-
-  width: 24px;
-  height: 24px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  border: none;
-  background: transparent;
-
-  color: #7b879d;
-  padding: 0;
-  margin: 0;
-
-  z-index: 10;
-  cursor: pointer;
-}
-
-.login-input-group .password-toggle:hover {
-  color: var(--navy);
-}
-
-/* Label */
-.login-label {
-  font-weight: 600;
-  color: #344054;
-  margin-bottom: .45rem;
-}
-
-.password-toggle{
-  position:absolute;
-  right:13px;
-  top:50%;
-  transform:translateY(-50%);
-  border:none;
-  background:none;
-  color:#7b879d;
-  padding:0;
-  cursor:pointer;
-  z-index:3;
-}
-
-.password-toggle:hover{
-  color:var(--navy);
-}
-
-.login-label{
-  font-weight:600;
-  color:#344054;
-  margin-bottom:.45rem;
-}
-
-
-/* ═══ TABEL DASHBOARD (gaya Portal Satu Atap) ═══ */
-.tbl-wrap-dash{overflow-x:auto;background:#fff;}
-.tbl-dash{border-collapse:separate;border-spacing:0;width:100%;min-width:1100px;margin-bottom:0;font-size:.85rem;}
-.tbl-dash thead th{background:var(--navy);color:#fff;font-weight:600;border:none;padding:1rem .75rem;white-space:nowrap;font-size:.83rem;}
-.tbl-dash thead th:first-child{border-radius:8px 0 0 0;}
-.tbl-dash thead th:last-child{border-radius:0 8px 0 0;}
-.tbl-dash tbody td{padding:.875rem .75rem;vertical-align:middle;border-bottom:1px solid #e9ecef;white-space:nowrap;}
-.tbl-dash tbody td.wrap{white-space:normal;word-wrap:break-word;max-width:220px;line-height:1.5;}
-.tbl-dash tbody tr:hover{background:#eef4ff;}
-.cb-title{font-weight:700;color:var(--navy);margin-bottom:1rem;display:flex;align-items:center;gap:.5rem;font-size:1.05rem;}
-
-.btn-status{font-weight:600;padding:.5rem 1rem;font-size:.83rem;border:none;border-radius:8px;color:#fff;
-  white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;gap:.4rem;transition:transform .2s;text-decoration:none;}
-button.btn-status:hover,a.btn-status:hover{transform:translateY(-2px);color:#fff;}
-.bs-primary{background:linear-gradient(135deg,var(--navy),#1a4a9e);}
-.bs-success{background:linear-gradient(135deg,#198754,#146c43);}
-.bs-danger{background:linear-gradient(135deg,#dc3545,#b91c1c);}
-.bs-warning{background:#ffc107;color:#000;}
-button.bs-warning:hover{color:#000;}
-.bs-secondary{background:#6c757d;cursor:not-allowed;opacity:.85;}
-.bs-outline{background:#fff;color:var(--navy);border:1px solid var(--navy);}
-button.bs-outline:hover,a.bs-outline:hover{background:#eef1f7;color:var(--navy);}
-.bs-tone{background:linear-gradient(135deg,var(--tc),var(--tc2));color:#fff;}
-
-.chip-status{display:inline-flex;align-items:center;gap:.3rem;padding:.35rem .65rem;border-radius:6px;font-size:.72rem;font-weight:600;border:none;}
-.chip-no{background:#f8d7da;color:#842029;border:1px solid #f5c2c7;}
-
-/* Modal info generik (Judul / Status / Jadwal / Berkas) */
-.wp-modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:99999;justify-content:center;align-items:center;overflow-y:auto;}
-.wp-modal-overlay.active{display:flex;}
-.wp-modal-box{background:#fff;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.3);width:92%;max-width:520px;max-height:90vh;overflow-y:auto;margin:auto;}
-.jadwal-header-bar{background:var(--navy);padding:1.1rem 1.4rem;display:flex;align-items:center;justify-content:space-between;border-radius:12px 12px 0 0;}
-.jadwal-header-bar h5{color:#fff;margin:0;font-size:1.02rem;font-weight:600;display:flex;align-items:center;gap:8px;}
-.jadwal-modal-close{background:transparent;border:none;color:#fff;font-size:22px;cursor:pointer;width:32px;height:32px;border-radius:4px;}
-.jadwal-modal-close:hover{background:rgba(255,255,255,.2);}
-.jd-footer{padding:.85rem 1.4rem;border-top:1px solid #e9ecef;display:flex;justify-content:flex-end;}
-.jd-btn-tutup{background:#6c757d;border:none;border-radius:6px;padding:7px 22px;font-size:12px;color:#fff;cursor:pointer;}
-
-.jd-row{display:flex;gap:.5rem;margin-bottom:.6rem;font-size:.86rem;}
-.jd-label{font-weight:700;color:#6c757d;font-size:.72rem;text-transform:uppercase;min-width:100px;flex-shrink:0;margin-top:2px;}
-.jd-value{color:#212529;font-weight:600;line-height:1.5;}
-
-.st-block{margin-bottom:1.1rem;}
-.st-bt{font-size:.85rem;font-weight:700;color:#495057;display:flex;align-items:center;gap:.45rem;margin-bottom:.5rem;}
-.st-judul{background:var(--gray);border-left:3px solid var(--navy);border-radius:6px;padding:.85rem 1rem;font-weight:600;color:#212529;line-height:1.6;font-size:.92rem;}
-.st-person{display:flex;align-items:center;gap:.7rem;background:var(--gray);border-radius:8px;padding:.7rem .95rem;}
-.st-person-ic{width:34px;height:34px;border-radius:50%;background:#eef4ff;color:var(--navy);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
-.st-person-n{font-weight:600;font-size:.9rem;}
-
-.bk-item{display:flex;align-items:center;gap:.75rem;padding:.65rem .85rem;border:1px solid var(--border);border-radius:8px;margin-bottom:.5rem;background:#fff;}
-.bk-item:last-child{margin-bottom:0;}
-.bk-ic{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0;}
-.bk-ic.ok{background:#d1e7dd;color:#0f5132;}
-.bk-ic.no{background:#f8d7da;color:#842029;}
-.bk-name{flex:1;min-width:0;font-size:.86rem;font-weight:600;color:#212529;}
-
-/* ═══ Diadaptasi dari Dashboard Admin Seminar ═══ */
-.main-card { background:#fff; border-radius:14px; box-shadow:0 8px 32px rgba(11,46,107,.09); overflow:hidden; }
-.card-title-bar { background:var(--gray); border-bottom:1px solid var(--border); padding:1rem 1.4rem; }
-.ctb-left { font-weight:700; color:var(--navy); font-size:1rem; display:flex; align-items:center; gap:.5rem; }
-.ctb-left i { color:var(--gold); }
-.card-body-inner { padding:1.25rem 1.4rem; }
-
-.status-badge { display:inline-block; padding:.32rem .75rem; border-radius:20px; font-size:.75rem; font-weight:700; white-space:nowrap; text-align:center; }
-.sb-lengkap    { background:#cffafe; color:#0e7490; border:1px solid #a5f3fc; }
-.sb-menunggu   { background:#e2e8f5; color:#374259; }
-.sb-jadwal     { background:#d1e7dd; color:#0a3622; border:1px solid #a3cfbb; }
-.sb-tidak      { background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; }
-.sb-selesai    { background:#d4edda; color:#155724; border:1px solid #c3e6cb; }
-
-.btn-dosen, .btn-lihat {
-  background:linear-gradient(135deg,var(--navy),#1a4a9e); color:#fff; border:none;
-  padding:.42rem .9rem; border-radius:7px; font-weight:600; font-size:.82rem; cursor:pointer;
-  display:inline-flex; align-items:center; gap:.35rem; box-shadow:0 2px 8px rgba(11,46,107,.25);
-  transition:all .25s; text-decoration:none;
-}
-.btn-dosen:hover, .btn-lihat:hover { transform:translateY(-2px); box-shadow:0 4px 12px rgba(11,46,107,.35); color:#fff; }
-
-.btn-bap {
-  display:inline-flex; align-items:center; gap:.35rem;
-  background:linear-gradient(135deg,#1a7a4a,#28a069); color:#fff; border:none;
-  padding:.42rem .9rem; border-radius:7px; font-size:.82rem; font-weight:600;
-  text-decoration:none; box-shadow:0 2px 8px rgba(26,122,74,.3);
-}
-
-.btn-revisi-cta {
-  display:inline-flex; align-items:center; gap:.35rem;
-  background:linear-gradient(135deg,#dc2626,#b91c1c); color:#fff; border:none;
-  padding:.42rem .9rem; border-radius:20px; font-size:.82rem; font-weight:700; cursor:pointer;
-  box-shadow:0 2px 8px rgba(220,38,38,.35); animation:pulseBtn 1.5s infinite;
-}
-@keyframes pulseBtn { 0%,100%{box-shadow:0 2px 8px rgba(220,38,38,.35);} 50%{box-shadow:0 4px 16px rgba(220,38,38,.6); transform:translateY(-1px);} }
-
-.jadwal-none { color:#aaa; font-style:italic; font-size:.82rem; }
-
-/* Modal (dipakai untuk Jadwal / Judul / Dosen / Berkas) */
-.modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:9999; align-items:center; justify-content:center; }
-.modal-overlay.active { display:flex; }
-.modal-box { background:#fff; border-radius:14px; box-shadow:0 12px 48px rgba(0,0,0,.28); width:560px; max-width:95vw; max-height:92vh; overflow:auto; animation:slideUpM .3s; }
-@keyframes slideUpM { from{transform:translateY(40px);opacity:0;} to{transform:none;opacity:1;} }
-.modal-hdr { color:#fff; padding:1.1rem 1.4rem; border-radius:14px 14px 0 0; display:flex; align-items:center; justify-content:space-between; }
-.modal-hdr.navy { background:linear-gradient(135deg,var(--navy),#1a4a9e); }
-.modal-hdr-title { font-weight:700; font-size:1rem; display:flex; align-items:center; gap:.5rem; margin:0; }
-.modal-close-btn { background:transparent; border:none; color:#fff; font-size:1.4rem; cursor:pointer; width:30px; height:30px; border-radius:4px; }
-.modal-close-btn:hover { background:rgba(255,255,255,.2); }
-.modal-bdy { padding:1.4rem; }
-.modal-ftr { padding:.9rem 1.4rem; border-top:1px solid #e9ecef; display:flex; justify-content:flex-end; gap:.5rem; }
-.btn-sm-navy { height:36px; padding:0 .9rem; background:var(--navy); color:#fff; border:none; border-radius:6px; font-weight:600; font-size:.82rem; cursor:pointer; display:inline-flex; align-items:center; gap:.3rem; }
-
-.dosen-block { border-radius:10px; padding:1rem 1.15rem; margin-bottom:.85rem; }
-.dosen-block.pb1 { background:linear-gradient(135deg,#eef4ff,#dce9ff); border:1.5px solid #c0d4f5; }
-.dosen-block.pb2 { background:linear-gradient(135deg,#f3f0ff,#e5dcff); border:1.5px solid #d0bfff; }
-.dosen-block .db-label { font-size:.74rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; margin-bottom:.4rem; }
-.dosen-block.pb1 .db-label { color:#2451a8; } .dosen-block.pb2 .db-label { color:#5a2fa8; }
-.dosen-block .db-name { font-weight:700; font-size:.92rem; }
-.dosen-block.pb1 .db-name { color:var(--navy); } .dosen-block.pb2 .db-name { color:#3a1a80; }
-
-.jadwal-detail-card { border-radius:12px; overflow:hidden; }
-.jadwal-detail-card.offline .jdc-header { background:linear-gradient(135deg,#fffbeb,#fef3c7); border:1.5px solid #fcd34d; }
-.jadwal-detail-card.online  .jdc-header { background:linear-gradient(135deg,#ecfeff,#cffafe); border:1.5px solid #67e8f9; }
-.jdc-header { padding:1rem 1.15rem; display:flex; align-items:center; gap:.75rem; }
-.jdc-icon { font-size:2.2rem; } .jdc-mode { font-weight:700; font-size:1rem; color:#374259; } .jdc-sub { font-size:.8rem; color:#7a8aaa; }
-.jadwal-detail-item { display:flex; align-items:flex-start; gap:.65rem; padding:.65rem 1.15rem; border-bottom:1px solid #f3f4f6; font-size:.87rem; }
-.jadwal-detail-item:last-child { border:none; }
-.jadwal-detail-item i { color:var(--navy); font-size:1rem; flex-shrink:0; margin-top:1px; }
-.jdi-label { font-weight:700; color:#555; font-size:.76rem; text-transform:uppercase; letter-spacing:.04em; margin-bottom:.15rem; }
-.jdi-value { color:#1a1a2e; font-weight:600; }
-
-.bk-item { display:flex; align-items:center; gap:.75rem; padding:.6rem .85rem; border:1px solid var(--border); border-radius:8px; margin-bottom:.5rem; background:#fff; }
-.bk-item:last-child { margin-bottom:0; }
-.bk-ic { width:34px; height:34px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:1rem; flex-shrink:0; }
-.bk-ic.ok { background:#d1e7dd; color:#0f5132; }
-.bk-ic.no { background:#f8d7da; color:#842029; }
-.bk-name { flex:1; min-width:0; font-size:.86rem; font-weight:600; color:#374259; }
 </style>
 </head>
 <body>
 
-<div id="login-screen" style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#0b2e6b,#1a4a9e);">
-  <div class="card shadow-lg" style="width:100%;max-width:380px;border:none;border-radius:16px;">
-    <div class="card-body p-4">
-      <div class="text-center mb-3">
-        <img src="https://hukum.upnvj.ac.id/wp-content/uploads/2025/10/WhatsApp-Image-2025-10-14-at-13.45.20-1.png" style="width:60px;border-radius:50%;border:3px solid var(--gold);">
-        <h5 class="mt-2 fw-bold" style="color:var(--navy);">Portal Status Seminar Proposal</h5>
-        <p class="small text-muted mb-0"><i>Masuk menggunakan Akun yang sama saat berada di<br><b>Dashboard Pengajuan Judul</b></i></p>
+<div id="fhsp-app">
+
+  <!-- ═══ LOGIN ═══ -->
+  <div id="fhspLoginScreen" class="fhsp-login">
+    <div class="fhsp-login-card">
+      <div class="fhsp-login-head">
+        <img class="fhsp-logo" src="https://hukum.upnvj.ac.id/wp-content/uploads/2025/10/WhatsApp-Image-2025-10-14-at-13.45.20-1.png" alt="Logo FH UPNVJ">
+        <h5 class="fhsp-login-title">Portal Status Seminar Proposal</h5>
+        <p class="fhsp-login-sub">Masuk menggunakan Akun yang sama saat berada di<br><b>Dashboard Pengajuan Judul</b></p>
       </div>
-      <div id="loginError" class="alert alert-danger py-2 small d-none"></div>
-      <form id="loginForm">
 
-  <!-- NIM -->
-  <div class="mb-3">
-    <label class="form-label small login-label">
-      NIM
-    </label>
+      <div id="fhspLoginError" class="fhsp-alert-error" hidden></div>
 
-    <div class="login-input-group">
-      <i class="bi bi-person-vcard input-icon"></i>
+      <form id="fhspLoginForm" novalidate>
+        <div class="fhsp-field">
+          <label class="fhsp-label" for="fhspLoginNim">NIM</label>
+          <div class="fhsp-input-group">
+            <i class="bi bi-person-vcard fhsp-input-icon"></i>
+            <input type="text" id="fhspLoginNim" class="fhsp-input" placeholder="Masukkan NIM Anda" autocomplete="username" required>
+          </div>
+        </div>
 
-      <input
-        type="text"
-        id="loginNim"
-        class="form-control login-input"
-        placeholder="Masukkan NIM Anda"
-        autocomplete="username"
-        required
-      >
+        <div class="fhsp-field">
+          <label class="fhsp-label" for="fhspLoginPassword">Password</label>
+          <div class="fhsp-input-group">
+            <i class="bi bi-lock fhsp-input-icon"></i>
+            <input type="password" id="fhspLoginPassword" class="fhsp-input" placeholder="Masukkan password Anda" autocomplete="current-password" required>
+            <button type="button" class="fhsp-password-toggle" data-fhsp-action="toggle-password" aria-label="Tampilkan password">
+              <i class="bi bi-eye" id="fhspPasswordIcon"></i>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" id="fhspLoginBtn" class="fhsp-btn-login">
+          <i class="bi bi-box-arrow-in-right"></i> Masuk
+        </button>
+      </form>
     </div>
   </div>
 
-  <!-- Password -->
-  <div class="mb-3">
-    <label class="form-label small login-label">
-      Password
-    </label>
-
-    <div class="login-input-group">
-      <i class="bi bi-lock input-icon"></i>
-
-      <input
-        type="password"
-        id="loginPassword"
-        class="form-control login-input"
-        placeholder="Masukkan password Anda"
-        autocomplete="current-password"
-        required
-      >
-
-      <button
-        type="button"
-        class="password-toggle"
-        onclick="togglePassword()"
-        aria-label="Tampilkan password"
-      >
-        <i class="bi bi-eye" id="passwordIcon"></i>
-      </button>
-    </div>
-  </div>
-
-  <button
-    type="submit"
-    id="loginBtn"
-    class="btn btn-navy w-100"
-    style="height:46px;border-radius:10px;"
-  >
-    <i class="bi bi-box-arrow-in-right me-1"></i>
-    Masuk
-  </button>
-
-</form>
-    </div>
-  </div>
-</div>
-
-<div id="app" hidden style="display:none;">
-  <div class="header">
-    <img src="https://hukum.upnvj.ac.id/wp-content/uploads/2025/10/WhatsApp-Image-2025-10-14-at-13.45.20-1.png">
-    <h5>Status Seminar Proposal Tesis</h5>
-  </div>
-
-  <div class="container py-4" style="max-width:1300px;">
-    <div class="d-flex justify-content-end mb-2">
-      <button class="btn btn-sm btn-outline-secondary" onclick="logout()"><i class="bi bi-box-arrow-right"></i> Keluar</button>
+  <!-- ═══ APLIKASI ═══ -->
+  <div id="fhspAppScreen" hidden>
+    <div class="fhsp-header">
+      <img class="fhsp-logo" src="https://hukum.upnvj.ac.id/wp-content/uploads/2025/10/WhatsApp-Image-2025-10-14-at-13.45.20-1.png" alt="Logo FH UPNVJ">
+      <h5 class="fhsp-header-title">Status Seminar Proposal Tesis</h5>
     </div>
 
-    <div id="loadingBox" class="text-center py-5"><div class="spinner-border text-primary"></div></div>
-
-    <div id="content" style="display:none;">
-  <div class="main-card">
-    <div class="card-title-bar">
-      <div class="ctb-left"><i class="bi bi-file-earmark-text-fill"></i> Data Seminar Proposal Tesis Anda</div>
-    </div>
-    <div class="card-body-inner" style="overflow-x:auto;">
-      <table class="table table-bordered" style="width:100%;">
-        <thead>
-          <tr style="background:var(--navy);color:#fff;">
-            <th style="padding:.9rem .75rem;">Mahasiswa</th>
-            <th style="padding:.9rem .75rem;">Judul</th>
-            <th style="padding:.9rem .75rem;text-align:center;">Dosen Pembimbing</th>
-            <th style="padding:.9rem .75rem;text-align:center;">Status Berkas</th>
-            <th style="padding:.9rem .75rem;">Jadwal Ujian</th>
-            <th style="padding:.9rem .75rem;text-align:center;">BAP</th>
-            <th style="padding:.9rem .75rem;text-align:center;">Berkas</th>
-            <th style="padding:.9rem .75rem;text-align:center;">Revisi</th>
-          </tr>
-        </thead>
-        <tbody><tr id="rowSempro"></tr></tbody>
-      </table>
-    </div>
-  </div>
-</div>
-</div>
-  </div>
-</div>
-
-<!-- Modal Revisi -->
-<div class="modal fade" id="modalRevisi" tabindex="-1">
-  <div class="modal-dialog modal-dialog-centered modal-lg">
-    <div class="modal-content" style="border-radius:14px;">
-      <div class="modal-header" style="background:linear-gradient(135deg,#dc2626,#b91c1c);color:#fff;border-radius:14px 14px 0 0;">
-        <h6 class="modal-title fw-bold"><i class="bi bi-pencil-square"></i> Revisi Berkas</h6>
-        <button class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+    <div class="fhsp-container">
+      <div class="fhsp-toolbar">
+        <button type="button" class="fhsp-btn-keluar" data-fhsp-action="logout"><i class="bi bi-box-arrow-right"></i> Keluar</button>
       </div>
-      <div class="modal-body" style="max-height:70vh;overflow-y:auto;">
-        <div id="rvCheckList" style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:1rem;"></div>
-        <div id="rvSlots"></div>
-      </div>
-      <div class="modal-footer">
-        <span class="small text-muted me-auto" id="rvProgress"></span>
-        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
-        <button class="btn btn-danger btn-sm" id="rvSubmitBtn" onclick="submitRevisi()" disabled><i class="bi bi-send"></i> Kirim Revisi</button>
+
+      <div id="fhspLoading" class="fhsp-loading"><span class="fhsp-spinner" role="status" aria-label="Memuat"></span></div>
+
+      <div id="fhspContent" hidden>
+        <div class="fhsp-main-card">
+          <div class="fhsp-card-title-bar">
+            <div class="fhsp-ctb-left"><i class="bi bi-file-earmark-text-fill"></i> Data Seminar Proposal Tesis Anda</div>
+          </div>
+          <div class="fhsp-card-body">
+            <table class="fhsp-table">
+              <thead>
+                <tr>
+                  <th>Mahasiswa</th>
+                  <th>Judul</th>
+                  <th class="fhsp-center">Dosen Pembimbing</th>
+                  <th class="fhsp-center">Status Berkas</th>
+                  <th>Jadwal Ujian</th>
+                  <th class="fhsp-center">BAP</th>
+                  <th class="fhsp-center">Berkas</th>
+                  <th class="fhsp-center">Revisi</th>
+                </tr>
+              </thead>
+              <tbody><tr id="fhspRowSempro"></tr></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
   </div>
+
 </div>
 
-<!-- Modal Info Generik -->
-<div class="wp-modal-overlay" id="wpInfoOverlay" onclick="wpCloseInfo(event)">
-  <div class="wp-modal-box" onclick="event.stopPropagation()">
-    <div class="jadwal-header-bar">
-      <h5 id="wpInfoTitle">Detail</h5>
-      <button class="jadwal-modal-close" onclick="wpCloseInfo()">×</button>
+<!-- ═══ MODAL (dipindah ke <body> saat init agar lepas dari container tema) ═══ -->
+<div id="fhsp-modals">
+
+  <!-- Dosen -->
+  <div class="fhsp-overlay" id="fhspModalDosen" role="dialog" aria-modal="true">
+    <div class="fhsp-modal-box">
+      <div class="fhsp-modal-hdr">
+        <p class="fhsp-modal-title"><i class="bi bi-person-workspace"></i> Dosen Pembimbing</p>
+        <button type="button" class="fhsp-modal-close" data-fhsp-action="close-modal" data-target="fhspModalDosen" aria-label="Tutup">×</button>
+      </div>
+      <div class="fhsp-modal-bdy">
+        <div class="fhsp-dosen-block fhsp-pb1"><div class="fhsp-db-label">Dosen Pembimbing 1</div><div class="fhsp-db-name" id="fhspPb1">—</div></div>
+        <div class="fhsp-dosen-block fhsp-pb2"><div class="fhsp-db-label">Dosen Pembimbing 2</div><div class="fhsp-db-name" id="fhspPb2">—</div></div>
+      </div>
+      <div class="fhsp-modal-ftr"><button type="button" class="fhsp-btn-sm-navy" data-fhsp-action="close-modal" data-target="fhspModalDosen">Tutup</button></div>
     </div>
-    <div id="wpInfoBody" style="padding:1.25rem;"></div>
-    <div class="jd-footer">
-      <button class="jd-btn-tutup" onclick="wpCloseInfo()">Tutup</button>
+  </div>
+
+  <!-- Judul -->
+  <div class="fhsp-overlay" id="fhspModalJudul" role="dialog" aria-modal="true">
+    <div class="fhsp-modal-box">
+      <div class="fhsp-modal-hdr">
+        <p class="fhsp-modal-title"><i class="bi bi-journal-text"></i> Detail Judul Tesis</p>
+        <button type="button" class="fhsp-modal-close" data-fhsp-action="close-modal" data-target="fhspModalJudul" aria-label="Tutup">×</button>
+      </div>
+      <div class="fhsp-modal-bdy" id="fhspJudulContent"></div>
+      <div class="fhsp-modal-ftr"><button type="button" class="fhsp-btn-sm-navy" data-fhsp-action="close-modal" data-target="fhspModalJudul">Tutup</button></div>
     </div>
   </div>
-</div>
 
-<!-- MODAL: DOSEN -->
-<div class="modal-overlay" id="modalDosenOverlay">
-  <div class="modal-box">
-    <div class="modal-hdr navy"><p class="modal-hdr-title"><i class="bi bi-person-workspace"></i> Dosen Pembimbing</p><button class="modal-close-btn" onclick="closeModal('modalDosenOverlay')">×</button></div>
-    <div class="modal-bdy">
-      <div class="dosen-block pb1"><div class="db-label">Dosen Pembimbing 1</div><div class="db-name" id="mdPb1">—</div></div>
-      <div class="dosen-block pb2"><div class="db-label">Dosen Pembimbing 2</div><div class="db-name" id="mdPb2">—</div></div>
+  <!-- Jadwal -->
+  <div class="fhsp-overlay" id="fhspModalJadwal" role="dialog" aria-modal="true">
+    <div class="fhsp-modal-box">
+      <div class="fhsp-modal-hdr" id="fhspJadwalHdr">
+        <p class="fhsp-modal-title" id="fhspJadwalTitle"><i class="bi bi-calendar2-event"></i> Detail Jadwal Ujian</p>
+        <button type="button" class="fhsp-modal-close" data-fhsp-action="close-modal" data-target="fhspModalJadwal" aria-label="Tutup">×</button>
+      </div>
+      <div class="fhsp-modal-bdy" id="fhspJadwalContent"></div>
+      <div class="fhsp-modal-ftr"><button type="button" class="fhsp-btn-sm-navy" data-fhsp-action="close-modal" data-target="fhspModalJadwal">Tutup</button></div>
     </div>
-    <div class="modal-ftr"><button class="btn-sm-navy" onclick="closeModal('modalDosenOverlay')">Tutup</button></div>
   </div>
+
+  <!-- Berkas -->
+  <div class="fhsp-overlay" id="fhspModalBerkas" role="dialog" aria-modal="true">
+    <div class="fhsp-modal-box">
+      <div class="fhsp-modal-hdr">
+        <p class="fhsp-modal-title"><i class="bi bi-folder2-open"></i> Daftar Berkas</p>
+        <button type="button" class="fhsp-modal-close" data-fhsp-action="close-modal" data-target="fhspModalBerkas" aria-label="Tutup">×</button>
+      </div>
+      <div class="fhsp-modal-bdy" id="fhspBerkasContent"></div>
+      <div class="fhsp-modal-ftr"><button type="button" class="fhsp-btn-sm-navy" data-fhsp-action="close-modal" data-target="fhspModalBerkas">Tutup</button></div>
+    </div>
+  </div>
+
+  <!-- Revisi -->
+  <div class="fhsp-overlay" id="fhspModalRevisi" role="dialog" aria-modal="true">
+    <div class="fhsp-modal-box fhsp-modal-lg">
+      <div class="fhsp-modal-hdr fhsp-red">
+        <p class="fhsp-modal-title"><i class="bi bi-pencil-square"></i> Revisi Berkas</p>
+        <button type="button" class="fhsp-modal-close" id="fhspRvClose" data-fhsp-action="close-modal" data-target="fhspModalRevisi" aria-label="Tutup">×</button>
+      </div>
+      <div class="fhsp-modal-bdy fhsp-modal-bdy-scroll">
+        <div id="fhspRvCheckList" class="fhsp-rv-checklist"></div>
+        <div id="fhspRvSlots"></div>
+      </div>
+      <div class="fhsp-modal-ftr">
+        <span class="fhsp-rv-progress" id="fhspRvProgress"></span>
+        <button type="button" class="fhsp-btn-batal" id="fhspRvBatal" data-fhsp-action="close-modal" data-target="fhspModalRevisi">Batal</button>
+        <button type="button" class="fhsp-btn-kirim" id="fhspRvSubmit" data-fhsp-action="submit-revisi" disabled><i class="bi bi-send"></i> Kirim Revisi</button>
+      </div>
+    </div>
+  </div>
+
 </div>
 
-<!-- MODAL: JUDUL -->
-<div class="modal-overlay" id="modalJudulOverlay">
-  <div class="modal-box">
-    <div class="modal-hdr navy"><p class="modal-hdr-title"><i class="bi bi-journal-text"></i> Detail Judul Tesis</p><button class="modal-close-btn" onclick="closeModal('modalJudulOverlay')">×</button></div>
-    <div class="modal-bdy" id="judulMhsContent"></div>
-    <div class="modal-ftr"><button class="btn-sm-navy" onclick="closeModal('modalJudulOverlay')">Tutup</button></div>
-  </div>
-</div>
-
-<!-- MODAL: JADWAL -->
-<div class="modal-overlay" id="modalJadwalOverlay">
-  <div class="modal-box">
-    <div class="modal-hdr navy" id="jadwalModalHdr"><p class="modal-hdr-title" id="jadwalModalTitle"><i class="bi bi-calendar2-event"></i> Detail Jadwal Ujian</p><button class="modal-close-btn" onclick="closeModal('modalJadwalOverlay')">×</button></div>
-    <div class="modal-bdy" id="jadwalDetailContent"></div>
-    <div class="modal-ftr"><button class="btn-sm-navy" onclick="closeModal('modalJadwalOverlay')">Tutup</button></div>
-  </div>
-</div>
-
-<!-- MODAL: BERKAS -->
-<div class="modal-overlay" id="modalBerkasOverlay">
-  <div class="modal-box">
-    <div class="modal-hdr navy"><p class="modal-hdr-title"><i class="bi bi-folder2-open"></i> Daftar Berkas</p><button class="modal-close-btn" onclick="closeModal('modalBerkasOverlay')">×</button></div>
-    <div class="modal-bdy" id="berkasContent"></div>
-    <div class="modal-ftr"><button class="btn-sm-navy" onclick="closeModal('modalBerkasOverlay')">Tutup</button></div>
-  </div>
-</div>
-
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxapkE-EjXCHBQzOo18JmYrX4Ds3a4SvzXZzqghFQY4W94taaK4BUfCGmcXrbaWTkzH/exec';
-let CURRENT_NIM = null;
-let record = null;
-let rvFiles = {};
+(function () {
+  'use strict';
 
-const FILE_LIST = [
-  { key:'spp', label:'Bukti Lunas SPP', ext:['pdf'], maxMB:2 },
-  { key:'khs', label:'Kartu Hasil Studi (KHS)', ext:['pdf'], maxMB:2 },
-  { key:'sertifikat_1', label:'Sertifikat Kuliah Umum', ext:['pdf'], maxMB:2 },
-  { key:'sertifikat_2', label:'Sertifikat Kunjungan Luar Negeri', ext:['pdf'], maxMB:2 },
-  { key:'persetujuan', label:'Lembar Persetujuan Ujian', ext:['pdf'], maxMB:2 },
-  { key:'monitoring_bimbingan', label:'Kartu Monitoring Bimbingan', ext:['pdf'], maxMB:2 },
-  { key:'toefl', label:'Sertifikat TOEFL', ext:['pdf'], maxMB:2 },
-  { key:'turnitin', label:'Turnitin', ext:['pdf'], maxMB:10 },
-  { key:'naskah', label:'Naskah Proposal Tesis', ext:['pdf','doc','docx'], maxMB:10 },
-  { key:'ppt', label:'PPT Presentasi', ext:['ppt','pptx'], maxMB:10 }
-];
+  /* ── Konfigurasi ── */
+  const SCRIPT_URL  = 'https://script.google.com/macros/s/AKfycbxapkE-EjXCHBQzOo18JmYrX4Ds3a4SvzXZzqghFQY4W94taaK4BUfCGmcXrbaWTkzH/exec';
+  const SESSION_KEY = 'mhsNim';
+  const RV_MODAL    = 'fhspModalRevisi';
 
-function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-async function post(data){
-  const r = await fetch(SCRIPT_URL, { method:'POST', body: JSON.stringify(data) });
-  return r.json();
-}
+  // SweetAlert2 disimpan sekarang, sebelum script tema yang dimuat belakangan sempat menimpanya.
+  // Kelas "fhsp-swal" membuat popup tampil di atas overlay modal.
+  const SwalBase = window.Swal || null;
+  const Swal     = SwalBase ? SwalBase.mixin({ customClass: { container: 'fhsp-swal' } }) : null;
 
-function toShareUrl(url) {
-  if (!url || url === '-') return url;
-
-  const patterns = [
-    /\/(?:file|document|presentation|spreadsheets)\/d\/([a-zA-Z0-9_-]+)/,
-    /[?&]id=([a-zA-Z0-9_-]+)/,
-    /\/open\?id=([a-zA-Z0-9_-]+)/
+  const FILE_LIST = [
+    { key:'spp',                  label:'Bukti Lunas SPP',                 ext:['pdf'],              maxMB:2  },
+    { key:'khs',                  label:'Kartu Hasil Studi (KHS)',         ext:['pdf'],              maxMB:2  },
+    { key:'sertifikat_1',         label:'Sertifikat Kuliah Umum',          ext:['pdf'],              maxMB:2  },
+    { key:'sertifikat_2',         label:'Sertifikat Kunjungan Luar Negeri',ext:['pdf'],              maxMB:2  },
+    { key:'persetujuan',          label:'Lembar Persetujuan Ujian',        ext:['pdf'],              maxMB:2  },
+    { key:'monitoring_bimbingan', label:'Kartu Monitoring Bimbingan',      ext:['pdf'],              maxMB:2  },
+    { key:'toefl',                label:'Sertifikat TOEFL',                ext:['pdf'],              maxMB:2  },
+    { key:'turnitin',             label:'Turnitin',                        ext:['pdf'],              maxMB:10 },
+    { key:'naskah',               label:'Naskah Proposal Tesis',           ext:['pdf','doc','docx'], maxMB:10 },
+    { key:'ppt',                  label:'PPT Presentasi',                  ext:['ppt','pptx'],       maxMB:10 }
   ];
 
-  let fileId = '';
-  for (const p of patterns) {
-    const m = url.match(p);
-    if (m) { fileId = m[1]; break; }
+  /* ── State ── */
+  let CURRENT_NIM = null;
+  let record      = null;
+  let rvFiles     = {};
+  let rvJudul     = { baru:'', alasan:'' };
+  let rvUploading = false;
+  let activeModal = null;
+
+  /* ── Helper umum ── */
+  const $ = id => document.getElementById(id);
+
+  function esc(s){
+    return String(s == null ? '' : s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   }
 
-  if (!fileId) return url;
+  function popup(opts){
+    if (Swal) return Swal.fire(opts);
+    const body = opts.text || (opts.html ? String(opts.html).replace(/<[^>]+>/g, ' ') : '');
+    window.alert((opts.title || '') + (body ? '\n\n' + body : ''));
+    return Promise.resolve({});
+  }
 
-  if (url.includes('/spreadsheets/'))
-    return `https://docs.google.com/spreadsheets/d/${fileId}/edit?usp=sharing`;
-  if (url.includes('/document/'))
-    return `https://docs.google.com/document/d/${fileId}/preview`;
-  if (url.includes('/presentation/'))
-    return `https://docs.google.com/presentation/d/${fileId}/preview`;
-  return `https://drive.google.com/file/d/${fileId}/preview`;
-}
+  function showError(title, err){
+    const msg = (err && err.message) ? err.message : String(err || 'Terjadi kesalahan.');
+    if (window.console) console.error('[Portal Sempro] ' + title, err);
+    return popup({ icon:'error', title: title, text: msg });
+  }
 
-document.getElementById('loginForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const btn = document.getElementById('loginBtn');
-  const err = document.getElementById('loginError');
-  err.classList.add('d-none');
-  btn.disabled = true; btn.textContent = 'Memeriksa...';
-
-  const nim = document.getElementById('loginNim').value.trim();
-  const password = document.getElementById('loginPassword').value;
-
-  try {
-    const json = await post({ action:'studentLogin', nim, password });
-    if (json.status === 'success') {
-      sessionStorage.setItem('mhsNim', json.user.nim);
-      showApp(json.user.nim);
-    } else {
-      err.textContent = json.message || 'NIM atau password salah.';
-      err.classList.remove('d-none');
+  async function post(data, timeoutMs = 180000){
+    const ctrl  = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const r = await fetch(SCRIPT_URL, { method:'POST', body: JSON.stringify(data), signal: ctrl.signal });
+      return await r.json();
+    } catch (e) {
+      if (e.name === 'AbortError') throw new Error('Waktu habis. Koneksi lambat atau file terlalu besar.');
+      throw e;
+    } finally {
+      clearTimeout(timer);
     }
-  } catch (e2) {
-    err.textContent = 'Gagal menghubungi server: ' + e2.message;
-    err.classList.remove('d-none');
-  } finally {
-    btn.disabled = false; btn.textContent = 'Masuk';
   }
-});
 
-function logout(){ sessionStorage.removeItem('mhsNim'); location.reload(); }
+  function toShareUrl(url){
+    if (!url || url === '-') return url;
+    const patterns = [
+      /\/(?:file|document|presentation|spreadsheets)\/d\/([a-zA-Z0-9_-]+)/,
+      /[?&]id=([a-zA-Z0-9_-]+)/,
+      /\/open\?id=([a-zA-Z0-9_-]+)/
+    ];
+    let fileId = '';
+    for (const p of patterns) {
+      const m = url.match(p);
+      if (m) { fileId = m[1]; break; }
+    }
+    if (!fileId) return url;
+    if (url.includes('/spreadsheets/'))  return `https://docs.google.com/spreadsheets/d/${fileId}/edit?usp=sharing`;
+    if (url.includes('/document/'))      return `https://docs.google.com/document/d/${fileId}/preview`;
+    if (url.includes('/presentation/'))  return `https://docs.google.com/presentation/d/${fileId}/preview`;
+    return `https://drive.google.com/file/d/${fileId}/preview`;
+  }
 
-function showApp(nim){
-  CURRENT_NIM = nim;
-  document.getElementById('login-screen').hidden = true;
-  document.getElementById('login-screen').style.display = 'none';
-  const app = document.getElementById('app');
-  app.hidden = false; app.style.display = 'block';
-  loadRecord();
-}
+  function sessionGet(){ try { return sessionStorage.getItem(SESSION_KEY); } catch (e) { return null; } }
+  function sessionSet(v){ try { sessionStorage.setItem(SESSION_KEY, v); } catch (e) {} }
+  function sessionDel(){ try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {} }
 
-async function loadRecord(){
-  document.getElementById('loadingBox').style.display = 'block';
-  document.getElementById('content').style.display = 'none';
-  try {
-    const json = await post({ action:'getMyRecord', nim: CURRENT_NIM });
-        if (json.status !== 'success' || !json.found) {
-      document.getElementById('content').style.display = 'none';
-      await Swal.fire({
-        icon: 'info',
-        title: 'Belum Terdaftar',
-        text: json.message || 'Akun Anda valid, tetapi Anda belum mendaftar Seminar Proposal Tesis. Silakan lakukan pendaftaran terlebih dahulu.',
-        confirmButtonText: 'Kembali ke Login'
-      });
-      logout();
+  /* ── Modal ── */
+  function openModal(id){
+    $(id).classList.add('fhsp-active');
+    document.body.style.overflow = 'hidden';
+    activeModal = id;
+  }
+
+  function closeModal(id){
+    if (!id) return;
+    if (id === RV_MODAL && rvUploading) return; // tidak bisa ditutup selama upload
+    $(id).classList.remove('fhsp-active');
+    document.body.style.overflow = '';
+    if (activeModal === id) activeModal = null;
+  }
+
+  /* ── Login ── */
+  function togglePassword(){
+    const input = $('fhspLoginPassword');
+    const icon  = $('fhspPasswordIcon');
+    const show  = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    icon.classList.toggle('bi-eye', !show);
+    icon.classList.toggle('bi-eye-slash', show);
+  }
+
+  async function onLoginSubmit(e){
+    e.preventDefault();
+    const btn = $('fhspLoginBtn');
+    const err = $('fhspLoginError');
+    err.hidden = true;
+
+    const nim      = $('fhspLoginNim').value.trim();
+    const password = $('fhspLoginPassword').value;
+    if (!nim || !password) {
+      err.textContent = 'NIM dan password wajib diisi.';
+      err.hidden = false;
       return;
     }
-    record = json;
-    render();
-  } catch (e) {
-    Swal.fire({ icon:'error', title:'Gagal Memuat', text: e.message });
-  } finally {
-    document.getElementById('loadingBox').style.display = 'none';
-    document.getElementById('content').style.display = 'block';
-  }
-}
 
-function toneVars(cls){
-  const map = {
-    'sb-lengkap':  {c:'#0e7490', c2:'#0a5a6e'},
-    'sb-jadwal':   {c:'#0a3622', c2:'#082b1c'},
-    'sb-tidak':    {c:'#dc2626', c2:'#b91c1c'},
-    'sb-selesai':  {c:'#198754', c2:'#146c43'},
-    'sb-menunggu': {c:'#6c757d', c2:'#565e64'}
-  };
-  const t = map[cls] || map['sb-menunggu'];
-  return `--tc:${t.c};--tc2:${t.c2};`;
-}
-
-function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-function openModal(id){ document.getElementById(id).classList.add('active'); document.body.style.overflow='hidden'; }
-function closeModal(id){ document.getElementById(id).classList.remove('active'); document.body.style.overflow=''; }
-
-function render(){
-  const t = String(record.statusBerkas||'').trim();
-  let cls='sb-menunggu', label = t || 'Menunggu Upload Berkas';
-  if (t.includes('Lengkap')) cls='sb-lengkap';
-  else if (t.includes('Jadwal') || t.includes('Terverifikasi')) cls='sb-jadwal';
-  else if (t.includes('Tidak Memenuhi') || t.includes('Tidak Valid')) cls='sb-tidak';
-  else if (t.includes('Selesai')) cls='sb-selesai';
-
-  const statusCell = `<span class="status-badge ${cls}">${esc(label)}</span>`;
-
-  const jadwalCell = record.jadwal
-    ? `<button class="btn-lihat" onclick="showJadwalModal()"><i class="bi bi-calendar2-event"></i> Lihat Jadwal</button>`
-    : `<span class="jadwal-none">Belum dijadwalkan</span>`;
-
-  const bapCell = record.bap
-    ? `<a class="btn-bap" href="${esc(toShareUrl(record.bap))}" target="_blank"><i class="bi bi-file-earmark-text-fill"></i> Lihat BAP</a>`
-    : `<span class="jadwal-none">Belum tersedia</span>`;
-
-  const filled = FILE_LIST.filter(f => record.files[f.key]).length;
-  const berkasCell = `<button class="btn-lihat" onclick="showBerkasModal()"><i class="bi bi-folder2-open"></i> ${filled}/${FILE_LIST.length}</button>`;
-
-  const revisiCell = record.catatanKurang
-    ? `<button class="btn-revisi-cta" onclick="openRevisi()"><i class="bi bi-pencil-square"></i> Revisi</button>`
-    : `<span class="jadwal-none">—</span>`;
-
-  document.getElementById('rowSempro').innerHTML = `
-    <td><div class="mhs-nim" style="font-weight:700;color:var(--navy);">${esc(record.nim||'-')}</div><div class="mhs-nama" style="font-size:.82rem;color:#556;">${esc(record.nama||'-')}</div></td>
-    <td><button class="btn-lihat" onclick="showJudulModal()"><i class="bi bi-journal-text"></i> Lihat Judul</button></td>
-    <td style="text-align:center;"><button class="btn-dosen" onclick="showDosenModal()"><i class="bi bi-person-lines-fill"></i> Lihat Dosen</button></td>
-    <td style="text-align:center;">${statusCell}</td>
-    <td>${jadwalCell}</td>
-    <td style="text-align:center;">${bapCell}</td>
-    <td style="text-align:center;">${berkasCell}</td>
-    <td style="text-align:center;">${revisiCell}</td>
-  `;
-}
-
-function showDosenModal(){
-  document.getElementById('mdPb1').textContent = record.pembimbing1 || '(Belum ditetapkan)';
-  document.getElementById('mdPb2').textContent = record.pembimbing2 || '(Belum ditetapkan)';
-  openModal('modalDosenOverlay');
-}
-
-function showJudulModal(){
-  document.getElementById('judulMhsContent').innerHTML = `
-    <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:1rem 1.2rem;">
-      <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;color:#166534;margin-bottom:.5rem;">Judul Tesis</div>
-      <div style="color:#1a2a4a;font-weight:600;line-height:1.65;font-size:.9rem;">${esc(record.judul||'Belum ada judul')}</div>
-    </div>`;
-  openModal('modalJudulOverlay');
-}
-
-function showJadwalModal(){
-  if (!record.jadwal) return;
-  const j = record.jadwal;
-  const isOnline = j.mode === 'Online';
-  document.getElementById('jadwalModalHdr').style.background = isOnline
-    ? 'linear-gradient(135deg,#0d9488,#047a6e)' : 'linear-gradient(135deg,#92400e,#b45309)';
-  document.getElementById('jadwalModalTitle').innerHTML = `<i class="bi bi-calendar2-event me-2"></i>Jadwal Ujian — ${esc(j.mode)}`;
-
-  const lokasiHtml = isOnline
-    ? `<div class="jadwal-detail-item"><i class="bi bi-link-45deg"></i><div><div class="jdi-label">Link Meeting</div><div class="jdi-value"><a href="${esc(j.link||'')}" target="_blank" style="color:#0d6efd;">${esc(j.link||'(tidak ada link)')}</a></div></div></div>`
-    : `<div class="jadwal-detail-item"><i class="bi bi-geo-alt"></i><div><div class="jdi-label">Tempat</div><div class="jdi-value">${esc(j.tempat||'—')}</div></div></div>`;
-
-  document.getElementById('jadwalDetailContent').innerHTML = `
-    <div class="jadwal-detail-card ${j.mode.toLowerCase()}">
-      <div class="jdc-header"><div class="jdc-icon">${isOnline?'💻':'🏛️'}</div><div><div class="jdc-mode">Ujian ${esc(j.mode)}</div><div class="jdc-sub">Detail jadwal seminar proposal tesis</div></div></div>
-      <div class="jadwal-detail-item"><i class="bi bi-calendar3"></i><div><div class="jdi-label">Tanggal</div><div class="jdi-value">${esc(j.tanggal||'—')}</div></div></div>
-      <div class="jadwal-detail-item"><i class="bi bi-clock"></i><div><div class="jdi-label">Waktu</div><div class="jdi-value">${esc(j.jam||'—')}${j.jamSelesai?' – '+esc(j.jamSelesai):''}</div></div></div>
-      ${lokasiHtml}
-      <div class="jadwal-detail-item"><i class="bi bi-person-check"></i><div><div class="jdi-label">Penguji 1</div><div class="jdi-value">${esc(j.penguji1||'(belum ditetapkan)')}</div></div></div>
-      <div class="jadwal-detail-item"><i class="bi bi-person-check"></i><div><div class="jdi-label">Penguji 2</div><div class="jdi-value">${esc(j.penguji2||'(belum ditetapkan)')}</div></div></div>
-    </div>`;
-  openModal('modalJadwalOverlay');
-}
-
-function showBerkasModal(){
-  document.getElementById('berkasContent').innerHTML = FILE_LIST.map(f => {
-    const url = record.files[f.key];
-    return url
-      ? `<div class="bk-item"><div class="bk-ic ok"><i class="bi bi-file-earmark-check-fill"></i></div><div class="bk-name">${esc(f.label)}</div><a class="btn-sm-navy" href="${esc(url)}" target="_blank" style="text-decoration:none;">Lihat</a></div>`
-      : `<div class="bk-item"><div class="bk-ic no"><i class="bi bi-exclamation-circle-fill"></i></div><div class="bk-name">${esc(f.label)}</div><span style="color:#dc2626;font-size:.78rem;font-weight:600;">Belum</span></div>`;
-  }).join('');
-  openModal('modalBerkasOverlay');
-}
-
-/* ── Modal-modal detail ── */
-function wpOpenInfo(title, bodyHtml){
-  document.getElementById('wpInfoTitle').innerHTML = title;
-  document.getElementById('wpInfoBody').innerHTML  = bodyHtml;
-  document.getElementById('wpInfoOverlay').classList.add('active');
-  document.body.style.overflow = 'hidden';
-}
-function wpCloseInfo(e){
-  if (e && e.target !== document.getElementById('wpInfoOverlay')) return;
-  document.getElementById('wpInfoOverlay').classList.remove('active');
-  document.body.style.overflow = '';
-}
-
-function showJudulInfo(){
-  const html = `
-    <div class="st-block">
-      <div class="st-bt"><i class="bi bi-file-text-fill"></i> Judul Tesis</div>
-      <div class="st-judul">${esc(record.judul || 'Belum ada judul')}</div>
-    </div>
-    <div class="st-block" style="margin-bottom:0;">
-      <div class="st-bt"><i class="bi bi-person-check-fill"></i> Dosen Pembimbing</div>
-      <div class="st-person mb-2"><div class="st-person-ic"><i class="bi bi-person-fill"></i></div><div class="st-person-n">${esc(record.pembimbing1||'-')}</div></div>
-      <div class="st-person"><div class="st-person-ic"><i class="bi bi-person-fill"></i></div><div class="st-person-n">${esc(record.pembimbing2||'-')}</div></div>
-    </div>`;
-  wpOpenInfo('<i class="bi bi-card-text"></i> Detail Judul', html);
-}
-
-function showStatusInfo(){
-  let html = `<div class="st-judul" style="margin-bottom:1rem;">${esc(record.statusBerkas || 'Menunggu Upload Berkas')}</div>`;
-  if (record.catatanKurang) {
-    html += `<div class="st-block" style="margin-bottom:0;">
-      <div class="st-bt"><i class="bi bi-chat-left-text-fill"></i> Catatan dari Verifikator</div>
-      <div class="catatan-box">${esc(record.catatanKurang.catatan || '(Tidak ada catatan)')}</div>
-    </div>`;
-  }
-  wpOpenInfo('<i class="bi bi-info-circle-fill"></i> Status Berkas', html);
-}
-
-function showJadwalInfo(){
-  if (!record.jadwal) return;
-  const j = record.jadwal;
-  const lokasi = j.mode === 'Online'
-    ? `<div class="jd-row"><span class="jd-label">Link</span><span class="jd-value"><a href="${esc(j.link)}" target="_blank">${esc(j.link||'-')}</a></span></div>`
-    : `<div class="jd-row"><span class="jd-label">Tempat</span><span class="jd-value">${esc(j.tempat||'-')}</span></div>`;
-  const html = `
-    <div class="jd-row"><span class="jd-label">Mode</span><span class="jd-value">${esc(j.mode)}</span></div>
-    <div class="jd-row"><span class="jd-label">Tanggal</span><span class="jd-value">${esc(j.tanggal)}</span></div>
-    <div class="jd-row"><span class="jd-label">Waktu</span><span class="jd-value">${esc(j.jam)}${j.jamSelesai?' – '+esc(j.jamSelesai):''}</span></div>
-    ${lokasi}
-    <div class="jd-row"><span class="jd-label">Penguji 1</span><span class="jd-value">${esc(j.penguji1||'(belum ditetapkan)')}</span></div>
-    <div class="jd-row"><span class="jd-label">Penguji 2</span><span class="jd-value">${esc(j.penguji2||'(belum ditetapkan)')}</span></div>`;
-  wpOpenInfo('<i class="bi bi-calendar2-event"></i> Jadwal Ujian', html);
-}
-
-function showBerkasInfo(){
-  let items = '';
-  FILE_LIST.forEach(f => {
-    const url = record.files[f.key];
-    items += url
-      ? `<div class="bk-item">
-          <div class="bk-ic ok"><i class="bi bi-file-earmark-check-fill"></i></div>
-          <div class="bk-name">${esc(f.label)}</div>
-          <a class="btn-status bs-outline" href="${esc(url)}" target="_blank"><i class="bi bi-eye-fill"></i> Lihat</a>
-        </div>`
-      : `<div class="bk-item">
-          <div class="bk-ic no"><i class="bi bi-exclamation-circle-fill"></i></div>
-          <div class="bk-name">${esc(f.label)}</div>
-          <span class="chip-status chip-no"><i class="bi bi-x-circle-fill"></i> Belum</span>
-        </div>`;
-  });
-  wpOpenInfo('<i class="bi bi-folder2-open"></i> Daftar Berkas', items);
-}
-
-function openRevisi(){
-  rvFiles = {};
-  const check = document.getElementById('rvCheckList');
-  check.innerHTML = FILE_LIST.map(f => `
-    <label style="display:flex;align-items:center;gap:.5rem;padding:.4rem .6rem;border:1px solid var(--border);border-radius:8px;font-size:.82rem;">
-      <input type="checkbox" value="${f.key}" onchange="onRvCheck()"> ${esc(f.label)}
-    </label>`).join('');
-  document.getElementById('rvSlots').innerHTML = '';
-  document.getElementById('rvSubmitBtn').disabled = true;
-  document.getElementById('rvProgress').textContent = '';
-  new bootstrap.Modal(document.getElementById('modalRevisi')).show();
-}
-
-function togglePassword(){
-  const input = document.getElementById('loginPassword');
-  const icon = document.getElementById('passwordIcon');
-
-  if(input.type === 'password'){
-    input.type = 'text';
-    icon.classList.remove('bi-eye');
-    icon.classList.add('bi-eye-slash');
-  }else{
-    input.type = 'password';
-    icon.classList.remove('bi-eye-slash');
-    icon.classList.add('bi-eye');
-  }
-}
-
-function onRvCheck(){
-  const checked = [...document.querySelectorAll('#rvCheckList input:checked')].map(i => i.value);
-  const slots = document.getElementById('rvSlots');
-
-  // hapus slot yang tidak dicentang lagi
-  [...slots.children].forEach(el => { if (!checked.includes(el.dataset.key)) { el.remove(); delete rvFiles[el.dataset.key]; } });
-
-  checked.forEach(key => {
-    if (document.getElementById('slot-'+key)) return;
-    const f = FILE_LIST.find(x=>x.key===key);
-    const div = document.createElement('div');
-    div.id = 'slot-'+key; div.dataset.key = key;
-    div.style.cssText = 'border:1px solid var(--border);border-radius:8px;padding:.7rem;margin-bottom:.5rem;';
-    div.innerHTML = `<div class="small fw-bold mb-1">${esc(f.label)} <span class="text-muted">(${f.ext.join(', ').toUpperCase()}, maks ${f.maxMB}MB)</span></div>
-      <input type="file" accept="${f.ext.map(e=>'.'+e).join(',')}" onchange="onRvFile('${key}', ${f.maxMB}, this)">`;
-    slots.appendChild(div);
-  });
-  updateRvSubmit();
-}
-
-function onRvFile(key, maxMB, input){
-  const file = input.files[0];
-  const f = FILE_LIST.find(x=>x.key===key);
-  if (!file) { delete rvFiles[key]; updateRvSubmit(); return; }
-  const ext = file.name.split('.').pop().toLowerCase();
-  if (!f.ext.includes(ext)) { Swal.fire({icon:'warning',title:'Format tidak sesuai'}); input.value=''; delete rvFiles[key]; updateRvSubmit(); return; }
-  if (file.size > maxMB*1024*1024) { Swal.fire({icon:'warning',title:'File terlalu besar'}); input.value=''; delete rvFiles[key]; updateRvSubmit(); return; }
-  rvFiles[key] = file;
-  updateRvSubmit();
-}
-
-function updateRvSubmit(){
-  const checked = [...document.querySelectorAll('#rvCheckList input:checked')].map(i => i.value);
-  const allFilled = checked.length > 0 && checked.every(k => rvFiles[k]);
-  document.getElementById('rvSubmitBtn').disabled = !allFilled;
-  document.getElementById('rvProgress').textContent = checked.length ? `${checked.filter(k=>rvFiles[k]).length}/${checked.length} siap` : '';
-}
-
-function fileToBase64(file){
-  return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result.split(',')[1]); r.onerror=()=>rej(new Error('Gagal baca file')); r.readAsDataURL(file); });
-}
-
-async function submitRevisi(){
-  const checked = [...document.querySelectorAll('#rvCheckList input:checked')].map(i => i.value);
-  if (!checked.length) return;
-  const btn = document.getElementById('rvSubmitBtn');
-  btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Mengupload...';
-  let ok=0, errs=[];
-  for (const key of checked){
-    const f = FILE_LIST.find(x=>x.key===key);
-    const file = rvFiles[key];
+    btn.disabled = true;
+    btn.textContent = 'Memeriksa...';
     try {
-      const base64 = await fileToBase64(file);
-      const resp = await post({ action:'uploadFile', nim:CURRENT_NIM, fileType:key, fileName:file.name, fileData:base64, fileLabel:f.label, isRevisi:true });
-      if (resp.status !== 'success') throw new Error(resp.message||'Gagal');
-      ok++;
-    } catch(e){ errs.push(f.label+': '+e.message); }
+      const json = await post({ action:'studentLogin', nim, password });
+      if (json.status === 'success') {
+        sessionSet(json.user.nim);
+        showApp(json.user.nim);
+      } else {
+        err.textContent = json.message || 'NIM atau password salah.';
+        err.hidden = false;
+      }
+    } catch (e2) {
+      err.textContent = 'Gagal menghubungi server: ' + e2.message;
+      err.hidden = false;
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-box-arrow-in-right"></i> Masuk';
+    }
   }
-  bootstrap.Modal.getInstance(document.getElementById('modalRevisi')).hide();
-  if (errs.length===0) {
-    await Swal.fire({icon:'success', title:'Revisi Terkirim', text:`${ok} berkas berhasil diupload.`});
-  } else {
-    await Swal.fire({icon:'warning', title:'Sebagian Gagal', html: errs.map(e=>`<div>${e}</div>`).join('')});
+
+  function logout(){
+    sessionDel();
+    location.reload();
   }
-  loadRecord();
+
+  function showApp(nim){
+    CURRENT_NIM = nim;
+    $('fhspLoginScreen').hidden = true;
+    $('fhspAppScreen').hidden   = false;
+    loadRecord().catch(e => showError('Gagal Memuat', e));
+  }
+
+  /* ── Data ── */
+  async function loadRecord(){
+    $('fhspLoading').hidden = false;
+    $('fhspContent').hidden = true;
+    try {
+      const json = await post({ action:'getMyRecord', nim: CURRENT_NIM });
+      if (json.status !== 'success' || !json.found) {
+        await popup({
+          icon: 'info',
+          title: 'Belum Terdaftar',
+          text: json.message || 'Akun Anda valid, tetapi Anda belum mendaftar Seminar Proposal Tesis. Silakan lakukan pendaftaran terlebih dahulu.',
+          confirmButtonText: 'Kembali ke Login'
+        });
+        logout();
+        return;
+      }
+      record = json;
+      render();
+      $('fhspContent').hidden = false;
+    } catch (e) {
+      showError('Gagal Memuat', e);
+      $('fhspContent').hidden = false;
+    } finally {
+      $('fhspLoading').hidden = true;
+    }
+  }
+
+  function statusClass(t){
+    if (t.includes('Lengkap'))                                  return 'fhsp-sb-lengkap';
+    if (t.includes('Jadwal') || t.includes('Terverifikasi'))    return 'fhsp-sb-jadwal';
+    if (t.includes('Tidak Memenuhi') || t.includes('Tidak Valid')) return 'fhsp-sb-tidak';
+    if (t.includes('Selesai'))                                  return 'fhsp-sb-selesai';
+    return 'fhsp-sb-menunggu';
+  }
+
+  function render(){
+    const t     = String(record.statusBerkas || '').trim();
+    const label = t || 'Menunggu Upload Berkas';
+    const files = record.files || {};
+
+    const statusCell = `<span class="fhsp-status-badge ${statusClass(t)}">${esc(label)}</span>`;
+
+    const jadwalCell = record.jadwal
+      ? `<button type="button" class="fhsp-btn-lihat" data-fhsp-action="show-jadwal"><i class="bi bi-calendar2-event"></i> Lihat Jadwal</button>`
+      : `<span class="fhsp-none">Belum dijadwalkan</span>`;
+
+    const bapCell = record.bap
+      ? `<a class="fhsp-btn-bap" href="${esc(toShareUrl(record.bap))}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-text-fill"></i> Lihat BAP</a>`
+      : `<span class="fhsp-none">Belum tersedia</span>`;
+
+    const filled     = FILE_LIST.filter(f => files[f.key]).length;
+    const berkasCell = `<button type="button" class="fhsp-btn-lihat" data-fhsp-action="show-berkas"><i class="bi bi-folder2-open"></i> ${filled}/${FILE_LIST.length}</button>`;
+
+    const revisiCell = record.catatanKurang
+      ? `<button type="button" class="fhsp-btn-revisi" data-fhsp-action="open-revisi"><i class="bi bi-pencil-square"></i> Revisi</button>`
+      : `<span class="fhsp-none">—</span>`;
+
+    $('fhspRowSempro').innerHTML = `
+      <td><div class="fhsp-mhs-nim">${esc(record.nim || '-')}</div><div class="fhsp-mhs-nama">${esc(record.nama || '-')}</div></td>
+      <td><button type="button" class="fhsp-btn-lihat" data-fhsp-action="show-judul"><i class="bi bi-journal-text"></i> Lihat Judul</button></td>
+      <td class="fhsp-center"><button type="button" class="fhsp-btn-lihat" data-fhsp-action="show-dosen"><i class="bi bi-person-lines-fill"></i> Lihat Dosen</button></td>
+      <td class="fhsp-center">${statusCell}</td>
+      <td>${jadwalCell}</td>
+      <td class="fhsp-center">${bapCell}</td>
+      <td class="fhsp-center">${berkasCell}</td>
+      <td class="fhsp-center">${revisiCell}</td>`;
+  }
+
+  /* ── Modal detail ── */
+  function showDosenModal(){
+    $('fhspPb1').textContent = record.pembimbing1 || '(Belum ditetapkan)';
+    $('fhspPb2').textContent = record.pembimbing2 || '(Belum ditetapkan)';
+    openModal('fhspModalDosen');
+  }
+
+  function showJudulModal(){
+    $('fhspJudulContent').innerHTML = `
+      <div class="fhsp-judul-box">
+        <div class="fhsp-judul-label">Judul Tesis</div>
+        <div class="fhsp-judul-text">${esc(record.judul || 'Belum ada judul')}</div>
+      </div>`;
+    openModal('fhspModalJudul');
+  }
+
+  function showJadwalModal(){
+    if (!record.jadwal) return;
+    const j        = record.jadwal;
+    const mode     = String(j.mode || 'Offline');
+    const isOnline = mode === 'Online';
+
+    $('fhspJadwalHdr').style.background = isOnline
+      ? 'linear-gradient(135deg,#0d9488,#047a6e)'
+      : 'linear-gradient(135deg,#92400e,#b45309)';
+    $('fhspJadwalTitle').innerHTML = `<i class="bi bi-calendar2-event"></i> Jadwal Ujian — ${esc(mode)}`;
+
+    const lokasiHtml = isOnline
+      ? `<div class="fhsp-jd-item"><i class="bi bi-link-45deg"></i><div><div class="fhsp-jdi-label">Link Meeting</div><div class="fhsp-jdi-value">${
+          j.link ? `<a href="${esc(j.link)}" target="_blank" rel="noopener">${esc(j.link)}</a>` : '(tidak ada link)'
+        }</div></div></div>`
+      : `<div class="fhsp-jd-item"><i class="bi bi-geo-alt"></i><div><div class="fhsp-jdi-label">Tempat</div><div class="fhsp-jdi-value">${esc(j.tempat || '—')}</div></div></div>`;
+
+    $('fhspJadwalContent').innerHTML = `
+      <div class="fhsp-jadwal-card ${isOnline ? 'fhsp-online' : 'fhsp-offline'}">
+        <div class="fhsp-jdc-header"><div class="fhsp-jdc-icon">${isOnline ? '💻' : '🏛️'}</div><div><div class="fhsp-jdc-mode">Ujian ${esc(mode)}</div><div class="fhsp-jdc-sub">Detail jadwal seminar proposal tesis</div></div></div>
+        <div class="fhsp-jd-item"><i class="bi bi-calendar3"></i><div><div class="fhsp-jdi-label">Tanggal</div><div class="fhsp-jdi-value">${esc(j.tanggal || '—')}</div></div></div>
+        <div class="fhsp-jd-item"><i class="bi bi-clock"></i><div><div class="fhsp-jdi-label">Waktu</div><div class="fhsp-jdi-value">${esc(j.jam || '—')}${j.jamSelesai ? ' – ' + esc(j.jamSelesai) : ''}</div></div></div>
+        ${lokasiHtml}
+        <div class="fhsp-jd-item"><i class="bi bi-person-check"></i><div><div class="fhsp-jdi-label">Penguji 1</div><div class="fhsp-jdi-value">${esc(j.penguji1 || '(belum ditetapkan)')}</div></div></div>
+        <div class="fhsp-jd-item"><i class="bi bi-person-check"></i><div><div class="fhsp-jdi-label">Penguji 2</div><div class="fhsp-jdi-value">${esc(j.penguji2 || '(belum ditetapkan)')}</div></div></div>
+      </div>`;
+    openModal('fhspModalJadwal');
+  }
+
+  function showBerkasModal(){
+    const files = record.files || {};
+    $('fhspBerkasContent').innerHTML = FILE_LIST.map(f => {
+      const url = files[f.key];
+      return url
+        ? `<div class="fhsp-bk-item"><div class="fhsp-bk-ic fhsp-ok"><i class="bi bi-file-earmark-check-fill"></i></div><div class="fhsp-bk-name">${esc(f.label)}</div><a class="fhsp-btn-sm-navy" href="${esc(url)}" target="_blank" rel="noopener">Lihat</a></div>`
+        : `<div class="fhsp-bk-item"><div class="fhsp-bk-ic fhsp-no"><i class="bi bi-exclamation-circle-fill"></i></div><div class="fhsp-bk-name">${esc(f.label)}</div><span class="fhsp-bk-belum">Belum</span></div>`;
+    }).join('');
+    openModal('fhspModalBerkas');
+  }
+
+  /* ── Revisi ── */
+  function rvCheckedKeys(){
+    return [...$('fhspRvCheckList').querySelectorAll('input.fhsp-rv-cb:checked')].map(i => i.value);
+  }
+
+  function rvLabel(key){
+    return key === 'judul' ? 'Judul Tesis' : FILE_LIST.find(x => x.key === key).label;
+  }
+
+  function openRevisi(){
+    if (!record) throw new Error('Data belum dimuat. Muat ulang halaman, lalu coba lagi.');
+    rvFiles = {};
+    rvJudul = { baru:'', alasan:'' };
+
+    const judulOpt = `
+      <label class="fhsp-rv-check fhsp-rv-check-judul">
+        <input type="checkbox" class="fhsp-rv-cb" value="judul"> <i class="bi bi-journal-text"></i> Judul Tesis
+      </label>`;
+    $('fhspRvCheckList').innerHTML = judulOpt + FILE_LIST.map(f => `
+      <label class="fhsp-rv-check">
+        <input type="checkbox" class="fhsp-rv-cb" value="${esc(f.key)}"> ${esc(f.label)}
+      </label>`).join('');
+
+    $('fhspRvSlots').innerHTML = '';
+    const btn = $('fhspRvSubmit');
+    btn.disabled  = true;
+    btn.innerHTML = '<i class="bi bi-send"></i> Kirim Revisi';
+    $('fhspRvProgress').textContent = '';
+    openModal(RV_MODAL);
+  }
+
+  function onRvCheck(){
+    const checked = rvCheckedKeys();
+    const slots   = $('fhspRvSlots');
+
+    // hapus slot yang tidak dicentang lagi
+    [...slots.children].forEach(el => {
+      if (!checked.includes(el.dataset.key)) {
+        if (el.dataset.key === 'judul') rvJudul = { baru:'', alasan:'' };
+        else delete rvFiles[el.dataset.key];
+        el.remove();
+      }
+    });
+
+    checked.forEach(key => {
+      if ($('fhspSlot-' + key)) return;
+      const div = document.createElement('div');
+      div.id = 'fhspSlot-' + key;
+      div.dataset.key = key;
+
+      if (key === 'judul') {
+  rvJudul = { baru: record.judul || '', alasan: '' };
+  div.className = 'fhsp-rv-slot fhsp-rv-slot-judul';
+  div.innerHTML = `
+    <div class="fhsp-rv-slot-title"><i class="bi bi-journal-text"></i> Revisi Judul Tesis</div>
+    <label class="fhsp-rv-label">Judul Baru <span class="fhsp-rv-req">*</span></label>
+    <textarea class="fhsp-rv-textarea fhsp-rv-judul" data-field="baru" rows="3">${esc(record.judul || '')}</textarea>
+    <label class="fhsp-rv-label">Alasan Revisi Judul <span class="fhsp-rv-req">*</span></label>
+    <textarea class="fhsp-rv-textarea fhsp-rv-judul" data-field="alasan" rows="3" placeholder="Jelaskan alasan perubahan judul (min. 10 karakter)…"></textarea>
+    <div id="fhspRvJudulHint" class="fhsp-rv-hint" hidden></div>`;
+  slots.insertBefore(div, slots.firstChild);
+  return;
 }
 
-// Restore sesi (per-tab)
-(function(){
-  const saved = sessionStorage.getItem('mhsNim');
-  if (saved) showApp(saved);
+      const f = FILE_LIST.find(x => x.key === key);
+      div.className = 'fhsp-rv-slot';
+      div.innerHTML = `
+        <div class="fhsp-rv-slot-title">${esc(f.label)} <span class="fhsp-rv-muted">(${f.ext.join(', ').toUpperCase()}, maks ${f.maxMB}MB)</span></div>
+        <input type="file" class="fhsp-rv-file" data-key="${esc(key)}" accept="${f.ext.map(e => '.' + e).join(',')}">`;
+      slots.appendChild(div);
+    });
+    updateRvSubmit();
+  }
+
+  function onRvFile(key, input){
+    const f    = FILE_LIST.find(x => x.key === key);
+    const file = input.files[0];
+    if (!f) return;
+    if (!file) { delete rvFiles[key]; updateRvSubmit(); return; }
+
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (!f.ext.includes(ext)) {
+      popup({ icon:'warning', title:'Format tidak sesuai', text:'Format yang diterima: ' + f.ext.join(', ').toUpperCase() });
+      input.value = ''; delete rvFiles[key]; updateRvSubmit(); return;
+    }
+    if (file.size > f.maxMB * 1024 * 1024) {
+      popup({ icon:'warning', title:'File terlalu besar', text:'Ukuran maksimal ' + f.maxMB + 'MB.' });
+      input.value = ''; delete rvFiles[key]; updateRvSubmit(); return;
+    }
+    rvFiles[key] = file;
+    updateRvSubmit();
+  }
+
+  function onRvJudul(field, val){
+    rvJudul[field] = val;
+    updateRvSubmit();
+  }
+
+  function rvJudulIssue(){
+  const baru   = rvJudul.baru.trim();
+  const alasan = rvJudul.alasan.trim();
+  if (baru.length < 10)                           return 'Judul baru minimal 10 karakter.';
+  if (baru === String(record.judul || '').trim()) return 'Judul baru masih sama dengan judul saat ini. Ubah teksnya.';
+  if (alasan.length < 10)                         return 'Alasan revisi minimal 10 karakter (saat ini ' + alasan.length + ').';
+  return '';
+}
+
+function rvJudulValid(){
+  return rvJudulIssue() === '';
+}
+
+  function updateRvSubmit(){
+  const checked   = rvCheckedKeys();
+  const isReady   = k => k === 'judul' ? rvJudulValid() : !!rvFiles[k];
+  const allFilled = checked.length > 0 && checked.every(isReady);
+
+  const hint = $('fhspRvJudulHint');
+  if (hint) {
+    const msg = rvJudulIssue();
+    hint.textContent = msg;
+    hint.hidden = !msg;
+  }
+
+  $('fhspRvSubmit').disabled = !allFilled;
+  $('fhspRvProgress').textContent = checked.length ? `${checked.filter(isReady).length}/${checked.length} siap` : '';
+}
+
+  function fileToBase64(file){
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload  = () => res(String(r.result).split(',')[1]);
+      r.onerror = () => rej(new Error('Gagal membaca file.'));
+      r.readAsDataURL(file);
+    });
+  }
+
+  function setRvSlotStatus(key, state, msg){
+    const slot = $('fhspSlot-' + key);
+    if (!slot) return;
+    let st = slot.querySelector('.fhsp-rv-st');
+    if (!st) { st = document.createElement('div'); slot.appendChild(st); }
+
+    const map = {
+      wait:   { cls:'fhsp-rv-wait',   icon:'<i class="bi bi-hourglass-split"></i>',               text:'Menunggu giliran' },
+      upload: { cls:'fhsp-rv-upload', icon:'<span class="fhsp-spinner fhsp-spinner-sm"></span>', text:'Sedang mengupload...' },
+      ok:     { cls:'fhsp-rv-ok',     icon:'<i class="bi bi-check-circle-fill"></i>',             text:'Berhasil terkirim' },
+      err:    { cls:'fhsp-rv-err',    icon:'<i class="bi bi-x-circle-fill"></i>',                 text:'Gagal' }
+    };
+    const s = map[state];
+    st.className = 'fhsp-rv-st ' + s.cls;
+    st.innerHTML = s.icon + ' ' + esc(msg || s.text);
+
+    // Input dikunci saat menunggu/upload/berhasil, dibuka lagi jika gagal (agar bisa ganti file)
+    slot.querySelectorAll('input, textarea').forEach(el => { el.disabled = (state !== 'err'); });
+  }
+
+  function setRvLocked(locked){
+    rvUploading = locked;
+    $('fhspRvCheckList').querySelectorAll('input').forEach(i => { i.disabled = locked; });
+    $('fhspRvBatal').disabled = locked;
+    $('fhspRvClose').disabled = locked;
+  }
+
+  async function kirimSatuItem(key){
+    let resp;
+    if (key === 'judul') {
+      resp = await post({
+        action:'reviseJudul', nim:CURRENT_NIM,
+        judulBaru: rvJudul.baru.trim(), alasan: rvJudul.alasan.trim()
+      });
+    } else {
+      const f      = FILE_LIST.find(x => x.key === key);
+      const file   = rvFiles[key];
+      const base64 = await fileToBase64(file);
+      resp = await post({
+        action:'uploadFile', nim:CURRENT_NIM, fileType:key,
+        fileName:file.name, fileData:base64, fileLabel:f.label, isRevisi:true
+      });
+    }
+    if (!resp || resp.status !== 'success') throw new Error((resp && resp.message) || 'Gagal');
+  }
+
+  async function submitRevisi(){
+    if (rvUploading) return;
+    const keys = rvCheckedKeys();
+    if (!keys.length) return;
+
+    // Urutan: judul dulu (paling ringan), lalu file dari ukuran terkecil
+    keys.sort((a, b) => {
+      if (a === 'judul') return -1;
+      if (b === 'judul') return 1;
+      return rvFiles[a].size - rvFiles[b].size;
+    });
+
+    const btn      = $('fhspRvSubmit');
+    const progress = $('fhspRvProgress');
+    const total    = keys.length;
+    const berhasil = [];
+    const gagal    = [];
+
+    setRvLocked(true);
+    btn.disabled = true;
+    try {
+      keys.forEach(k => setRvSlotStatus(k, 'wait'));
+
+      // ── Kirim SATU PER SATU ──
+      for (let i = 0; i < total; i++) {
+        const key   = keys[i];
+        const label = rvLabel(key);
+        btn.innerHTML = `<span class="fhsp-spinner fhsp-spinner-sm"></span> Mengirim ${i + 1}/${total}`;
+        progress.textContent = `${berhasil.length}/${total} selesai · sedang: ${label}`;
+        setRvSlotStatus(key, 'upload');
+        const slot = $('fhspSlot-' + key);
+        if (slot) slot.scrollIntoView({ block:'nearest', behavior:'smooth' });
+
+        try {
+          await kirimSatuItem(key);
+          berhasil.push(key);
+          setRvSlotStatus(key, 'ok');
+        } catch (e) {
+          gagal.push({ key, label, msg: e.message });
+          setRvSlotStatus(key, 'err', 'Gagal: ' + e.message);
+        }
+      }
+    } finally {
+      // Selalu buka kunci, walau terjadi error tak terduga, agar modal tidak terkunci selamanya
+      setRvLocked(false);
+    }
+
+    progress.textContent = `${berhasil.length}/${total} berhasil`;
+
+    // ── Semua berhasil ──
+    if (!gagal.length) {
+      btn.innerHTML = '<i class="bi bi-send"></i> Kirim Revisi';
+      closeModal(RV_MODAL);
+      const reload = loadRecord();
+      await popup({ icon:'success', title:'Revisi Terkirim', text:`${total} item berhasil dikirim.` });
+      await reload;
+      return;
+    }
+
+    // ── Ada yang gagal: modal tetap terbuka, hanya item gagal yang tersisa ──
+    berhasil.forEach(k => {
+      const cb = $('fhspRvCheckList').querySelector(`input[value="${k}"]`);
+      if (cb) cb.checked = false;
+    });
+    onRvCheck();                       // hapus slot yang sudah berhasil
+    gagal.forEach(g => setRvSlotStatus(g.key, 'err', 'Gagal: ' + g.msg));
+    btn.innerHTML = '<i class="bi bi-arrow-repeat"></i> Kirim Ulang yang Gagal';
+    updateRvSubmit();
+
+    if (berhasil.length) loadRecord(); // data yang sudah masuk langsung tampil di tabel
+
+    popup({
+      icon: 'warning',
+      title: `${gagal.length} item gagal`,
+      html: `${berhasil.length} item berhasil. Item berikut belum terkirim:<br><br>` +
+            gagal.map(g => `<div><b>${esc(g.label)}</b>: ${esc(g.msg)}</div>`).join('') +
+            `<br>Klik <b>Kirim Ulang yang Gagal</b> untuk mencoba lagi.`
+    });
+  }
+
+  /* ── Dispatcher aksi: satu pintu, satu try/catch ── */
+  const ACTIONS = {
+    'toggle-password': togglePassword,
+    'logout':          logout,
+    'show-judul':      showJudulModal,
+    'show-dosen':      showDosenModal,
+    'show-jadwal':     showJadwalModal,
+    'show-berkas':     showBerkasModal,
+    'open-revisi':     openRevisi,
+    'submit-revisi':   submitRevisi,
+    'close-modal':     el => closeModal(el.dataset.target)
+  };
+
+  const ACTION_ERROR_TITLE = {
+    'open-revisi':   'Form revisi gagal dibuka',
+    'submit-revisi': 'Revisi gagal dikirim',
+    'show-jadwal':   'Jadwal gagal ditampilkan',
+    'show-berkas':   'Daftar berkas gagal ditampilkan'
+  };
+
+  function runSafe(title, fn){
+    try {
+      const r = fn();
+      if (r && typeof r.then === 'function') r.catch(e => showError(title, e));
+    } catch (e) {
+      showError(title, e);
+    }
+  }
+
+  function isOurs(el){
+    return !!(el && el.closest && el.closest('#fhsp-app, #fhsp-modals'));
+  }
+
+  function onClick(ev){
+    const el = ev.target.closest ? ev.target.closest('[data-fhsp-action]') : null;
+    if (!el || !isOurs(el) || el.disabled) return;
+    const name = el.dataset.fhspAction;
+    const fn   = ACTIONS[name];
+    if (!fn) return;
+    runSafe(ACTION_ERROR_TITLE[name] || 'Terjadi kesalahan', () => fn(el, ev));
+  }
+
+  function onChange(ev){
+    const t = ev.target;
+    if (!isOurs(t)) return;
+    if (t.matches('input.fhsp-rv-cb'))   runSafe('Terjadi kesalahan', onRvCheck);
+    if (t.matches('input.fhsp-rv-file')) runSafe('File gagal dibaca', () => onRvFile(t.dataset.key, t));
+  }
+
+  function onInput(ev){
+    const t = ev.target;
+    if (!isOurs(t) || !t.matches('textarea.fhsp-rv-judul')) return;
+    runSafe('Terjadi kesalahan', () => onRvJudul(t.dataset.field, t.value));
+  }
+
+  function onKeydown(ev){
+    if (ev.key !== 'Escape' || !activeModal) return;
+    if (SwalBase && SwalBase.isVisible && SwalBase.isVisible()) return;
+    closeModal(activeModal);
+  }
+
+  /* ── Init ── */
+  function init(){
+    // Pindahkan modal ke <body> agar tidak terjebak di dalam container tema (transform/z-index)
+    const modals = $('fhsp-modals');
+    if (modals && modals.parentNode !== document.body) document.body.appendChild(modals);
+
+    $('fhspLoginForm').addEventListener('submit', onLoginSubmit);
+    document.addEventListener('click',   onClick);
+    document.addEventListener('change',  onChange);
+    document.addEventListener('input',   onInput);
+    document.addEventListener('keydown', onKeydown);
+
+    // Restore sesi (per-tab)
+    const saved = sessionGet();
+    if (saved) showApp(saved);
+  }
+
+  try { init(); } catch (e) { showError('Portal gagal dimuat', e); }
 })();
 </script>
 </body>
